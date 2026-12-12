@@ -118,7 +118,7 @@ covered by the same license as the code.
 
 ### Data services
 
-- [SIMBAD]([https://simbad.cds.unistra.fr/simbad/](https://simbad.cfa.harvard.edu/simbad/)) (CDS, Strasbourg) — target
+- [SIMBAD](https://simbad.cfa.harvard.edu/simbad/) (CDS, Strasbourg) — target
   coordinates and cross-identifiers.
 - [VarAstro](https://var.astro.cz/) — eclipsing-binary ephemerides (T0, P).
 - [ESO Science Archive](https://archive.eso.org/) — the TAP/ObsCore service
