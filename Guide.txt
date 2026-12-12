@@ -43,7 +43,10 @@ hydrogen Balmer/Paschen series is excluded from the mask by default
 by the Balmer wings and biased by emission-filled H cores. The peak is
 measured with a Gaussian on a linear baseline over a ±2 FWHM window
 (the contrast fit of Pino et al. 2018). A full-spectrum
-cross-covariance is available as `--ccf-mode template`. Unless `--rv-min` /
+cross-covariance is available as `--ccf-mode template`, and a
+least-squares fit of the shifted template to the spectrum as
+`--ccf-mode chi2` ([The chi-square template
+fit](#the-chi-square-template-fit)). Unless `--rv-min` /
 `--rv-max` are given, the RV search is **two-stage** (Katz et al. 2025,
 A&A 704, A294, SOPHIE practice). A coarse ±900 km/s scan in 10 km/s
 steps locates the peak, so any star within ±900 km/s falls inside the
@@ -51,8 +54,8 @@ window, and the fine `--rv-step` grid is then laid around it. No
 starting guess is needed. The search is benchmarked on 16 UVES spectra
 of **high-velocity metal-poor stars from −409 to +510 km/s**, compared
 with the published velocities of the same spectra (Alazzawi et al.
-2026). Over the 919 km/s span the slope is 1.000171 ± 0.000479 and the
-median |difference| is 0.486 km/s ([benchmark report](README.md#benchmark)).
+2026). Over the 919 km/s span the slope is 1.000183 ± 0.000484 and the
+median |difference| is 0.483 km/s ([benchmark report](README.md#benchmark)).
 The BF window (`--vel-range`, default ±500 km/s) and the TODCOR window
 (`--max-rv`, default ±200 km/s) are fixed rather than searched. Widen
 them for a star beyond those limits.
@@ -63,8 +66,9 @@ guard: a pixel between 0 and 1.2 is never a spike, so the cores of deep
 lines stay. **The RV error is the larger of two errors**: the
 maximum-likelihood error of Zucker (2003) from the width of the
 correlation peak, and the chunk error from the scatter of the RV between
-five wavelength chunks of the spectrum. See [Cleaning and the RV
-error](#cleaning-and-the-rv-error).
+wavelength chunks of the spectrum (five by default). See [Cleaning and the
+RV error](#cleaning-and-the-rv-error) and [The chunk error and its
+limits](#the-chunk-error-and-its-limits).
 
 **BF (Broadening Function, Rucinski 1992/2002)** — the observed spectrum is
 modelled as the convolution of the template with a velocity-space profile,
@@ -153,7 +157,7 @@ CCF method          : weighted line mask, 3163 lines (Baranne 1996; Pepe 2002; P
 Continuum S/N       : ~405 per pixel
 BJD = 2461123.405687
 RV = -35.7965 ± 0.0514 km/s  (no barycentric correction applied)
-RV error            : from the CCF width (Zucker 2003): C = 0.8559, N = 199789 px; profile-fit error 0.0067 km/s; chunks: 0.0514 km/s (K = 5 of 5, q = 1.15, tau = 0.0914 km/s); adopted 0.0514 km/s = max(formal, chunks)
+RV error            : from the CCF width (Zucker 2003): C = 0.8559, N = 199789 px; profile-fit error 0.0067 km/s; chunks: 0.0514 km/s (K = 5 of 5, q = 1.15, tau = 0.0914 km/s; allowed 3-20); adopted 0.0514 km/s = max(formal, chunks)
 v_bary = -7.8077 km/s (for information only, not applied)
 ```
 
@@ -237,8 +241,8 @@ Peak correlation    : 0.1050
 Detection gain      : 1.304   (one star gives 1.00; near-equal light owes ~1.3, so this is the test that matters here)
 Component 1: RV = 44.2293 ± 1.3708 km/s
 Component 2: RV = 22.3370 ± 2.6744 km/s
-RV error C1: formal 0.6976 km/s; chunks: 1.3708 km/s (K = 5 of 5, q = 1.21, tau = 2.0630 km/s); adopted 1.3708 km/s = max(formal, chunks)
-RV error C2: formal 1.3035 km/s; chunks: 2.6744 km/s (K = 5 of 5, q = 1.29, tau = 4.4083 km/s); adopted 2.6744 km/s = max(formal, chunks)
+RV error C1: formal 0.6976 km/s; chunks: 1.3708 km/s (K = 5 of 5, q = 1.21, tau = 2.0630 km/s; allowed 3-20); adopted 1.3708 km/s = max(formal, chunks)
+RV error C2: formal 1.3035 km/s; chunks: 2.6744 km/s (K = 5 of 5, q = 1.29, tau = 4.4083 km/s; allowed 3-20); adopted 2.6744 km/s = max(formal, chunks)
 Brighter    : component 1 (RV = 44.23 km/s), by a factor 1.15 in flux
 v_bary = -10.8108 km/s (applied)
 ```
@@ -374,31 +378,72 @@ circular orbits fitted to the same velocities.
 
 ### Observed spectrum
 
-ASCII tables (`.txt`, `.dat`, `.obs`, `.nrm`, ...; first two numeric columns
-are wavelength — Å or nm, auto-detected — and flux; comment lines, header
-lines and `-` placeholders are skipped; a file with no header at all is read
-just the same, and if it follows the DAO naming convention its metadata is
-taken from the [file name](#metadata-in-the-file-name)) and the common
-FITS layouts:
+**ASCII tables** (`.txt`, `.dat`, `.obs`, `.nrm`, `.csv`, `.ecsv`, ...):
+the first two numeric columns are wavelength — Å or nm, auto-detected — and
+flux; comment lines, header lines and `-` placeholders are skipped; a file
+with no header at all is read just the same, and if it follows the DAO
+naming convention its metadata is taken from the
+[file name](#metadata-in-the-file-name). A table that **names its columns**
+is read by name: an ECSV header (the Gaia archive), a line such as
+`# Columns: wave_vac (A), wave_air (A), flux, flux_err`, or a header row
+(`wavelength,flux,flux_error`). Then the wavelength column in air is taken
+when there is one (`wave_air` before `wave_vac`), the flux column by its
+name, and the unit from the header when it gives one.
 
-- ESPRESSO S2D (flux ext 1, wavelength ext 4),
-- phase-3 style binary tables with WAVE/WAVELENGTH/LAMBDA/AWAV and
-  FLUX/FLUX_REDUCED/INTENSITY/FLUX_NOR columns (FEROS, HARPS, UVES,
-  PolarBase `.fts`, ...); the wavelength unit comes from the column's
-  `TUNIT` (nm and µm are converted to Å), and a column with no unit and a
-  median below 1500 is taken to be nm, as for ASCII,
+**FITS files:**
+
+- the 1-D products of the **ESO archive** (phase 3, `ADP.*.fits`) of every
+  instrument — HARPS, FEROS, UVES, ESPRESSO, NIRPS, X-shooter, CRIRES+,
+  GIRAFFE, FORS2, MUSE, SOFI, EFOSC2, ... — and other binary tables with
+  WAVE/WAVELENGTH/LAMBDA/AWAV (or LOGLAM) and FLUX/FLUX_REDUCED/INTENSITY/
+  FLUX_NOR columns (PolarBase `.fts`, SDSS, the Gaia archive, ...). A table
+  with an air and a vacuum wavelength column (NIRPS: `WAVE` and
+  `WAVE_AIR`) is read from the air one. The wavelength unit comes from the
+  column's `TUNIT` (nm, µm and m are converted to Å); a column with no unit
+  and a median below 1500 is taken to be nm, as for ASCII. A CRIRES+
+  product is read one order at a time (its `ORDER` column),
+- ESPRESSO-family **S2D** products (ESPRESSO, and HARPS, HARPS-N, NIRPS
+  reduced with the ESPRESSO pipeline): the flux image (extension 1) with
+  the air wavelength image `WAVEDATA_AIR_BARY` when it is there, else
+  extension 4,
+- HARPS-family **e2ds** products (HARPS, HARPS-N, SOPHIE): the extracted
+  orders, with the wavelength polynomial of each order from the
+  `DRS CAL TH COEFF LL` cards (air, observer's frame). The orders still
+  carry the blaze: normalize them first
+  ([`normalize`](#normalize--continuum-normalization)),
+- **LAMOST** low- and medium-resolution spectra (`spec-*.fits`,
+  `med-*.fits`): the wavelength row of the DR1–DR5 image, or the `COADD`
+  tables of later releases; pixels with an inverse variance of 0 are left
+  out,
 - IRAF echelle **multispec** images (`CTYPE1 = 'MULTISPE'`, WAT2 cards;
   linear, log and Chebyshev/Legendre dispersion solutions, per-order
   Doppler factor applied),
-- 1D images with a linear wavelength WCS (CRVAL1/CDELT1), including
-  multi-extension products with one order per extension (e.g. SALT HRS),
+- 1D images with a linear or log-linear wavelength WCS (CRVAL1/CDELT1;
+  `DC-FLAG = 1` or `CTYPE1 = 'LOG-LINEAR'` means log10 of the wavelength;
+  the unit from `CUNIT1`), including multi-extension products with one
+  order per extension (e.g. SALT HRS),
 - 2D/3D/4D images with a linear wavelength WCS along NAXIS1: degenerate
   axes (e.g. UVES/MIDAS `(1, 1, N)` products) are squeezed away and the
   IRAF band axis of onedspec/apall products (`BANDID1 = 'spectrum - ...'`,
   `'raw'`, `'background'`, `'sigma'`) is reduced to the *spectrum* band.
 
-A file is read as FITS when its name ends in `.fits`, `.fit` or `.fts`
-(each also `.gz`); anything else goes to the ASCII reader.
+**VOTable spectra** (`.vot`, `.votable`, `.xml`): the IVOA spectrum of the
+VO services — GAVO's LAMOST and DFBS spectra, the Gaia archive's RVS
+spectra. The wavelength is the field with the UCD `em.wl`, the flux the
+first `phot.flux` field; the target, the position and the epoch come from
+the PARAMs.
+
+**ESO-MIDAS frames** (`.bdf`): the 1-D image frames that MIDAS writes. See
+[MIDAS frames](#midas-frames) below.
+
+A file is read as FITS when its name ends in `.fits`, `.fit` or `.fts` —
+each also `.gz`, `.bz2`, `.fz` or `.Z`: the compressed raw frames of the
+ESO archive are read without unpacking them first —, as a MIDAS frame when
+it ends in `.bdf`, as a VOTable when it ends in `.vot`, `.votable` or
+`.xml`; anything else goes to the ASCII reader. Whatever the format, **Header** shows the file's own header and
+the standard summary of it, and **Normalize raw...** writes a copy that
+carries that header as `# KEY = value` cards
+([`normalize`](#normalize--continuum-normalization)).
 
 > **PolarBase (ESPaDOnS / NARVAL) downloads.** Each exposure comes as two
 > products, `<odometer>i` (normalized by the pipeline) and `<odometer>i_u`
@@ -477,13 +522,257 @@ A file is read as FITS when its name ends in `.fits`, `.fit` or `.fts`
 > level-1/level-2 data re-reduced. Note also that `normalize` is not needed
 > for these files at all — `ccf`, `bf` and `todcor` read them directly.
 
-> **Raw (unreduced) frames.** Files like `HARPS.2012-...fits` or
-> `FEROS.2011-...fits` downloaded from the ESO *raw* archive are CCD
-> exposures, not spectra; no RV can be measured from them. The loader
-> recognizes them by their `ESO DPR` header cards and says so explicitly,
-> instead of the generic "unrecognized FITS layout" error. Fetch their
-> pipeline-reduced counterparts with [`fetch-adp`](#fetch-adp--download-reduced-eso-spectra)
-> and analyze those instead.
+> **Raw (unreduced) frames.** Files like `HARPS.2012-...fits`,
+> `FEROS.2011-...fits` or `ONTT.2003-...fits.Z` (SOFI at the NTT)
+> downloaded from the ESO *raw* archive are detector exposures, not
+> spectra; no RV can be measured from them. The loader recognizes them by
+> their `ESO DPR` header cards and says what they are — the mode, the size,
+> the exposure time, which exposure of its template:
+>
+> ```
+> this is a RAW SOFI frame (DPR SCIENCE/OTHER/SPECTRUM; LONG_SLIT_RED;
+> 1024 x 1024 px; 100 s; exposure 2 of 18 of SOFI_spec_obs_AutoNodOnSlit;
+> MJD-OBS = 52711.05128728) - a 2-D detector image, not an extracted spectrum
+> ```
+>
+> **Header** still reads them: target, epoch, exposure time and site.
+> Reduce them with the instrument pipeline (ESO Reflex / esorex), or fetch
+> a reduced counterpart, when the archive has one, with
+> [`fetch-adp`](#fetch-adp--download-reduced-eso-spectra), and analyze that
+> instead.
+
+> **APEX heterodyne data** (`APEXHET.*.fits.gz`). These are raw MBFITS
+> files of the APEX sub-mm receivers: a radio line spectrum on a frequency
+> axis, per subscan and switching phase, before calibration. RVCalPy cannot
+> measure them and says so; **Header** shows the target, the receiver and
+> the line, the epoch and the site (`SITELONG`/`SITELAT`/`SITEELEV`). Their
+> times are in TAI (`TIMESYS = 'TAI'`). Every time scale other than UTC
+> that a FITS file names in `TIMESYS` (TAI, TT, TDB, TCB, GPS) is turned
+> into UTC, and the Epoch line says by how much (−33 s for APEX in 2008).
+
+> **LAMOST.** The wavelengths are in vacuum and are converted to air
+> ([Air and vacuum wavelengths](#air-and-vacuum-wavelengths)). `DATE-OBS`
+> is the median UTC of the exposures, so it is used as the mid-exposure
+> epoch and nothing is added to it; `DATE-BEG`/`DATE-END` and `LMJD` are
+> Beijing time (UTC + 8 h) and are not used. The pipeline has applied the
+> heliocentric correction (`HELIO = T`, value in `HELIO_RV`): run with
+> `--no-bary` (GUI: box unticked), and the helio→barycentric term is added.
+> The site comes from `LONGITUD`/`LATITUDE`, the altitude from the
+> built-in LAMOST entry. At the LRS resolution (R ≈ 1800) the stars of a
+> binary are blended. A LAMOST VOTable from GAVO gives the date only, with
+> no time of day: use the FITS file for the epoch.
+
+> **DFBS (Digitized First Byurakan Survey).** Objective-prism spectra from
+> photographic plates of 1965–1980: about 125 points at ~50 Å resolution
+> (R ≈ 100). They can be plotted and their header read, but they hold no
+> RV information. Their epoch is the date of the plate only.
+
+> **Gaia RVS spectra.** The RVS spectra of the Gaia archive (DataLink, as
+> CSV, ECSV, VOTable or FITS, with or without a wavelength column) are
+> read; their wavelengths are in vacuum and are converted to air. A DR3
+> spectrum is a **mean** of many transits, combined in the star's rest
+> frame (Sartoretti et al. 2023): it has no epoch, and an RV measured on
+> it is ~0 by construction. It can still serve as a template for
+> 846–870 nm.
+>
+> A **Gaia DR4 epoch spectrum** (`EPOCH_SPECTRUM_RVS_Gaia_DR4_<source_id>-
+> <transit_id>.fits`, one transit) is measured like any other spectrum:
+>
+> - **Columns.** `wavelength` (nm, vacuum), `flux` (normalized),
+>   `flux_error`, `combined_ccds_used`. The bins that no CCD covered
+>   (flux = NaN, `combined_ccds_used` = 0, at the ends) are left out.
+>   The pipeline normalizes each CCD spectrum, combines the three, and
+>   divides the result by its **median** (`NORM`): the median flux is 1.000
+>   and the continuum lies a little above 1 (the 90th percentile of the
+>   flux is 1.04–1.08 in the TYC 1917-1311-1 and HD 105637 spectra).
+> - **Epoch.** `TMID` is the observing time in days after `MJDREF`
+>   (2455197.5) on the `TIMESYS` scale (TCB), for photons at the
+>   barycentre (`TIMEREF = Barycentric`): a **BJD in TCB − 2455197.5**,
+>   the same number as `obs_time_rv` in the Gaia epoch radial-velocity
+>   table. It is not a clock time at the spacecraft. RVCalPy turns it into
+>   BJD_TDB (TCB − TDB is about 20 s for 2014–2020) and adds nothing else:
+>   the light travel time is already in it, and it is the middle of the
+>   transit (`TELAPSE` ≈ 13 s on the CCDs).
+> - **Frame.** The wavelengths are already **barycentric**. The data show
+>   it (below); the documentation says it only indirectly. Its sect. 3.4.6
+>   computes the barycentric correction for each spectrum without saying
+>   how it is applied, and sect. 6.4.8 (single-transit analysis) combines the
+>   epoch spectrum from "wavelength-calibrated (barycentric), observed
+>   spectra", and its flowcharts (Figs. 6.8 and 6.9) apply the small
+>   systematic RV correction (`rv_systematic_corr`, a function of time
+>   and magnitude; −0.25 to +0.07 km/s for TYC 1917-1311-1) to the
+>   spectra *before* they are combined: the epoch spectrum carries both,
+>   like the published `radial_velocity`, so nothing is to be added.
+>   Measured on the 26 epoch spectra of TYC 1917-1311-1, the RVs
+>   equal the barycentric `radial_velocity` of the Gaia epoch table
+>   (median difference −0.5 km/s, rms 1.3 km/s for a plain correlation)
+>   with no trend against `rad_vel_bary_corr`; adding or removing that
+>   correction (±30 km/s) gives an rms of 26 km/s. The same holds without
+>   any Gaia velocity: the 39 HD 105637 epoch spectra against the orbit
+>   from ground-based spectra (FEROS, HARPS, Neo-Narval) show no trend
+>   against v_bary (slope −0.09), while adding or removing v_bary gives a
+>   slope of ±1 and three times the scatter.
+> - **No barycentric correction from the ground.** Gaia is a spacecraft,
+>   so a v_bary for an Earth site does not apply to it. For every Gaia
+>   spectrum none is computed or added, whatever the *Apply barycentric
+>   correction* box or `--no-bary` say, and the report says so.
+> - **Target.** `Gaia DR4 <source_id>` from `SOURCEID`. SIMBAD is asked
+>   for the same number as `Gaia DR3 <source_id>` too; the coordinates
+>   are not needed for these spectra.
+> - **Resolution.** Choose the spectrograph `Gaia-RVS` (R = 11 500), or
+>   the template is not broadened to the RVS resolution: on
+>   TYC 1917-1311-1 the CCF velocities scatter about the Gaia ones by
+>   3.9 km/s with it and by 8.3 km/s without it.
+> - **Errors.** There is no chunk error on these spectra: it is off
+>   automatically for Gaia RVS. Most of the velocity information is in
+>   the three Ca II lines, and a chunk of the 24-nm window holds too few
+>   lines for a measurement (five chunks gave chunk errors of 28–50 km/s
+>   on TYC 1917-1311-1, against a CCF-width error of about 4.5 km/s). The
+>   reported error is the formal error, and it is too small: see [The
+>   chunk error and its limits](#the-chunk-error-and-its-limits).
+> - **What `header` (and the **Header** window) shows.** Besides the
+>   cards: the data of the table (the columns, the wavelength grid, the flux
+>   range and its median, the median `flux_error` with the S/N per bin, the
+>   number of CCDs per bin), the number of combined and deblended CCD
+>   spectra (`COMBCCDS`, `DEBLCCDS`) and `CONTFLAG`. The spectrum file does
+>   not hold Gaia's barycentric correction or Gaia's RV. When the Gaia
+>   epoch RV table of the same source (a VOTable, e.g.
+>   `TYC1917-1311-1_epoch_rv.xml`) is in the folder of the spectra or one
+>   or two folders above, RVCalPy reads the row of this transit: the RV,
+>   the barycentric correction `rad_vel_bary_corr`, the systematic
+>   correction, `vbroad`, the expected S/N and the flags. Without the
+>   table, and with the coordinates known (`--resolve`, or a run), it gives
+>   an approximate correction from Earth's motion (Gaia's own value differs
+>   by up to about 0.4 km/s). In both cases the value is shown only, never
+>   added: Gaia has applied it already.
+>   The air copy (`air/<name>_air.txt`) and a normalized copy show the same
+>   rows as the Gaia file, read from the file they were made from; the
+>   copy's own data (air wavelengths, flux) come first, and its Wavelength
+>   line names the vacuum range of the source. The copy and the original
+>   give the same BJD, the same correction line and the same RV. A batch warns when
+>   two files hold the same epoch (one `TMID` under two transit ids, as in
+>   some downloads), because an orbit fit would count that epoch twice.
+
+#### MIDAS frames
+
+RVCalPy reads the `.bdf` frames of ESO-MIDAS directly. You do not have to
+convert them to FITS or ASCII first. A frame is used like a FITS file in
+every part of the program: `ccf`, `bf`, `todcor`, `batch`, `normalize`,
+`header`, and the GUI's **Header**, **Spectrum** and **Batch...**.
+
+**What is read.**
+
+- The pixels of a 1-D frame (`NAXIS = 1`), in any MIDAS data format
+  (8-, 16- and 32-bit integers, 32- and 64-bit reals).
+- The wavelength axis from the descriptors `START` and `STEP`: wavelength
+  = START + STEP × (pixel − 1). The unit comes from `CUNIT` (Å, nm or µm;
+  Å when it says nothing).
+- An axis in ln λ, as the MIDAS rebinning before `xcorr` makes it (for
+  example START = 8.216, STEP = 3.47 × 10⁻⁶). RVCalPy takes an axis as
+  ln λ when START is between 6 and 11.5 and STEP is below 0.001.
+- `O_TIME`: the MJD and the UT of the exposure start, and the exposure
+  time. They become `MJD-OBS`, `DATE-OBS` and `EXPTIME`. The epoch is the
+  middle of the exposure, as for a FITS file.
+- `O_POS`: RA and Dec (degrees) and the equinox.
+- `IDENT`: the target name, when the frame has no other target descriptor
+  and the text has no `:` (MIDAS writes notes such as `TABLE: ...` there).
+- Every other descriptor becomes a header card with its help text as the
+  comment. A dotted name becomes a HIERARCH card (`OHP.DRS.BERV` →
+  `HIERARCH OHP DRS BERV`), so the rules for the instruments read it as
+  they read a FITS header (a SOPHIE frame gives its target, epoch,
+  coordinates and pipeline BERV). HISTORY and COMMENT text is kept.
+
+**Header** shows the frame as FITS cards, with `ORIGIN = 'ESO-MIDAS'`
+and the cards `CRVAL1`/`CDELT1` that come from START/STEP.
+
+**What is refused, with a message.**
+
+- A frame with no pixels (`NAXIS = 0`), or one whose pixels are not in the
+  file (it holds only descriptors).
+- A 2-D frame (echelle orders): merge the orders in MIDAS first.
+- A frame written on a computer with another byte order or float format
+  than the ones RVCalPy knows. Convert it to FITS in MIDAS with
+  `OUTDISK/FITS`.
+- A frame whose axis is a velocity (the output of `xcorr`; see
+  *Correlation functions, not spectra* above).
+
+**Batch.** *Add folder...* queues the `.bdf` frames of a folder, but not
+the MIDAS scratch frames `middumm*.bdf`. A MIDAS work folder often holds
+other frames too (a frame with descriptors only, a velocity frame, the
+same spectrum in ln λ); remove them from the list, or they stop with
+their message.
+
+**Check two things.**
+
+- **Lost descriptors.** A frame made from a table (`CONVERT/TABLE`) does
+  not keep the observation descriptors. Then the frame has no epoch and
+  no coordinates. Give them as for a plain ASCII file (`--obstime`,
+  `--object` or `--ra`/`--dec`).
+- **Shifted frames.** Look at the HISTORY of the frame in **Header**. A
+  frame that went through a velocity shift (for example a `VEL`
+  descriptor and a `velshift` step) is in a different frame of rest. Its
+  RV is measured from that frame, not from the observer's.
+
+The reader follows the frame layout of the ESO-MIDAS sources (`fcbext.h`,
+`ldbext.h`, `ydscext.h`). It was tested on 55 frames (SOPHIE s1d spectra
+converted in MIDAS, UVES products): the wavelengths and fluxes agree with
+their ASCII and FITS copies to 4 × 10⁻⁶ Å and 3 × 10⁻⁷ of the flux.
+
+### Air and vacuum wavelengths
+
+RVCalPy works in **air** wavelengths, like the optical archives and the
+usual synthetic templates. A spectrum in **vacuum** is converted to air when
+it is read. Between the two, every line moves by c(n − 1) ≈ 83 km/s
+(84.8 km/s at 400 nm, 82.4 km/s at 850 nm): measured against an air
+template, a vacuum spectrum gives an RV about 83 km/s too high, and the
+offset also changes along the spectrum. An ESPRESSO product measured both
+ways: +104.3 km/s read as air, +21.3 km/s converted.
+
+What tells RVCalPy that a file is in vacuum:
+
+- `VACUUM = T` (LAMOST, SDSS), or `AIRORVAC` / `WAVEMED` = `vac`;
+- the UCD of the wavelength column of an ESO phase-3 product or a VOTable:
+  `em.wl;obs.atmos` is air, plain `em.wl` is vacuum. ESPRESSO, CRIRES+,
+  the NIRPS `WAVE` column and some X-shooter collections (XQ-100) are in
+  vacuum; HARPS, FEROS, UVES, GIRAFFE, MUSE, FORS2, SOFI and EFOSC2 in air;
+- the name of the column (`wave_vac`, `wave_air`);
+- the archive: LAMOST, SDSS/APOGEE and Gaia are in vacuum.
+
+`CTYPE1 = 'AWAV'` says air. `CTYPE1 = 'WAVE'` is not taken as vacuum,
+because it is written for air spectra too. A file that says nothing is
+taken to be in air.
+
+The conversion is λ_air = λ_vac / n, with n from the IAU formula of
+Morton (2000, ApJS 130, 403; refractive index of Birch & Downs 1994), the
+formula of VALD and SDSS. Below 200 nm the wavelengths stay in vacuum, by
+convention. Pipelines that give air wavelengths themselves use slightly
+different formulas: the NIRPS `WAVE_AIR` column and this conversion of
+its `WAVE` column differ by 7 m/s. When m/s matter, do not mix converted
+and pipeline-air spectra of one star.
+
+What you see:
+
+- in the GUI, a short warning, once per file and session:
+  `Spectrum in vacuum wavelengths: converted to air.`
+  `Saved: DR5_original_fits/air/spec-57012-..._air.txt`;
+- in the report and the result file: `Wavelengths : vacuum (HDU0
+  VACUUM = T), converted to air (Morton 2000); air copy: ...`;
+- **an air copy, saved once**: `<name>_air.txt` in a folder `air` beside
+  the file (in the current folder when that one cannot be written). It is
+  an ASCII table — wavelength [nm, air], flux — with the file's header as
+  `# KEY = value` cards: target, epoch, position, site, wavelength frame,
+  `VACUUM = F`, the conversion used (`VAC2AIR`) and the range
+  (`WAVELMIN`/`WAVELMAX`). It can be measured, normalized or sent on like
+  the original. A copy newer than its source is not written again, and
+  a batch's **Add folder...** does not queue it beside its source.
+- **Header** only reports the medium (`Wavelength : 370.00-908.66 nm,
+  VACUUM - converted to air when the spectrum is used`); it writes nothing.
+
+Templates follow the same rule: a template recorded in vacuum (a PHOENIX
+model from `--teff`, a FITS file or a table that says so) is converted too.
+A template that says nothing is taken to be in air. If yours is in vacuum
+but does not say so (a PHOENIX model written as a plain table, for
+example), convert it, or write `# VACUUM = T` at its top.
 
 ### Template spectrum
 
@@ -628,8 +917,10 @@ small buttons is at the very bottom:
 - **Spectrum** — **Files** (Spectrum and Template, each with
   **Browse...**, and Template 2 for TODCOR; under a line **Normalize
   raw...**, **Header** and **Spectrum**), **Instrument** (Spectrograph,
-  Resolution (R), vsini [km/s] with the smallest resolvable v sin i ≈ c/R
-  under it, then
+  Resolution (R), vsini [km/s] — a box and, beside it, the choice **All**,
+  **C1**, **C2** or **C3** that the box belongs to (see [A vsini held for C1,
+  C2 or C3](#a-vsini-held-for-c1-c2-or-c3)) — with the smallest resolvable
+  v sin i ≈ c/R under it, then
   the wavelength **Range [nm]**, empty for the full range) and **Method**
   (a large **Method...** button with the summary of what is set under it);
 - **Target**, right under it — three groups laid out alike, fields at the
@@ -687,10 +978,15 @@ The systemic γ and the orbit's e and ω for the phase-based C1/C2 labels
 the command line (`--gamma`, `--ecc`, `--omega`).
 
 Choosing **CCF** brings up **Correlation mode** (**Line mask**, safe for hot
-stars, or **Full template**), **RV min** / **RV max** (km/s; leave either
-empty for the automatic two-stage ±900 km/s search), **RV step** (the fine
-grid, km/s) and **Exclude hydrogen lines**. The hydrogen box only acts on the
-line mask, so it is greyed out under *Full template*. The spectrum is
+stars, **Full template**, or **Chi-square fit**, see [The chi-square template
+fit](#the-chi-square-template-fit)), **RV min** / **RV max** (km/s; leave
+either empty for the automatic two-stage ±900 km/s search), **RV step** (the
+fine grid, km/s), **Chunks** (the number of wavelength chunks for the chunk
+error: empty = automatic, 0 = off; see [The chunk error and its
+limits](#the-chunk-error-and-its-limits)) and **Exclude hydrogen lines**.
+The hydrogen box acts on the
+line mask and on the chi-square fit, so it is greyed out under *Full
+template*. The spectrum is
 always cleaned before the correlation ([Cleaning and the RV
 error](#cleaning-and-the-rv-error)); only the command line has
 `--no-clean`.
@@ -701,8 +997,9 @@ third file row in the **Files** group, right under Template — **Template
 1*; Template is then the primary's. Its **TODCOR settings** panel lists one setting
 per line: **Velocity step** (km/s per pixel of the log-λ grid, `--dv`),
 **Velocity window ±** (the search half-width, `--max-rv`), **Light ratio
-α (F2/F1)** (empty = fitted, `--alpha`) and **vsini of template 2**
-(`--vsini2`; template 1's is the *v* sin *i* box in the main window), then
+α (F2/F1)** (empty = fitted, `--alpha`), **vsini of template 2**
+(`--vsini2`; template 1's is the *v* sin *i* box in the main window) and
+**Chunks** (as for the CCF), then
 **Clean the observed spectrum first** (on by default: per-order spike
 rejection and continuum re-flattening). **vsini of template 2 copies the
 main window's vsini**: each value you type in the main window
@@ -852,8 +1149,10 @@ at 2 or 3 sigma](#errors-at-2-or-3-sigma). **Save all kept...** of a
 batch has the same field, for every epoch's report and the
 combined RV curve and orbit files. Then **where**: a directory chooser opens on the folder the run would
 have used, and the ticked files are written there under their usual names.
-Cancelling either window writes nothing at all. The RV result window then
-lists the paths the files actually went to. A Wilson result offers its report and
+Cancelling either window writes nothing at all. When the files are
+written, one short line says how many and where (`Saved 6 files in
+result_LAMOST/`); the RV result window lists the paths the files went to,
+and the run log names every file. A Wilson result offers its report and
 figure the same way; an orbit result its report, orbit figure, corner plot and
 posterior table. On the command line each command writes every file,
 where its `--output` and `--plot` say, immediately
@@ -1055,9 +1354,15 @@ Other GUI features:
   none) and **Model error** (`additive`, the default, `night`, `scale` or
   `none`; see
   [The model error and the total RV error](#the-model-error-and-the-total-rv-error)),
-  **Eccentric orbit**, **Posterior errors (emcee)** and **Third-star gamma
+  **Eccentric orbit**, **Posterior errors (emcee)**, **Third-star gamma
   (RV3)** (the binary's γ follows the third star — the table needs an RV3
-  column; see [The third star](#the-third-star)). The orbit runs in its **basic mode**: there is no
+  column; see [The third star](#the-third-star)), **Separate gamma for
+  component 2** (component 2 gets its own systemic velocity, reported as
+  γ₂ − γ₁, as `--two-gammas`) and **SB1 orbit (RV1 only, first look)**
+  (the single-lined orbit of the RV1 column; see [A single-lined orbit: a
+  first look](#a-single-lined-orbit-a-first-look)). A table with no RV2
+  column, or a batch with one component, gets the single-lined orbit
+  without the tick. The orbit runs in its **basic mode**: there is no
   **Swap mis-identified pairs** and no **Add v_bary** here — the velocities
   go into the fit as the table gives them, in their order and frame, and
   no pair is exchanged. For a swap repair or v_bary added, use the main
@@ -1135,7 +1440,11 @@ Other GUI features:
   never ticked, unticked or disabled behind your back; when the selected
   spectrum's header claims a frame, the claim appears in grey beside the
   box (*header says already corrected — check first* / *header says
-  topocentric*) and nothing else happens. So a run made
+  topocentric*). When you tick the box for a spectrum whose header says
+  *already corrected* — or choose such a spectrum while the box is ticked
+  — a warning **Already barycentric?** says so (v_bary would be counted
+  twice if the header is right); the box stays ticked, and you untick it
+  if the header is right. So a run made
   straight after opening the window reports RVs in the **measured
   (observer) frame** — tick the box when you want them barycentric. **With the box ticked,
   every figure is drawn on the corrected velocity axis** (v → v + v_bary,
@@ -1144,11 +1453,15 @@ Other GUI features:
   maximum, both cuts and the v1/v2 lines all show the **reported
   (barycentric)** values; the axis is labelled `(barycentric)` (TODCOR:
   `(bary.)`) and the BF/CCF legend adds `v_bary = … (applied)`. Unticked, the axis is the measured
-  frame, which is then also the reported one. The fit itself is always
+  frame, which is then also the reported one — for a heliocentric
+  spectrum (LAMOST, PolarBase) with the small helio → barycentric term
+  added, as in the result file, and a legend line `helio -> bary = … m/s
+  (added)`. The fit itself is always
   made in the measured frame and never altered — shifting the axes moves
   every curve and its peak together. The result text file contains the
-  star, the raw RV, the corrected RV and v_bary side by side, one line per
-  component, and the profile table has both velocity axes (`RV` and
+  corrected RV with its error and v_bary, one line per component (the
+  measured RV is the corrected one minus v_bary, and is in the report on
+  the screen), and the profile table has both velocity axes (`RV` and
   `RV_raw`). TODCOR's line under the figure says which frame is plotted
   — `plotted = reported (barycentric)`, v_bary and the measured v1/v2.
 
@@ -1485,6 +1798,12 @@ python rv_analysis.py ccf --spectrum spectrum.txt --template template.prf
 python rv_analysis.py ccf --spectrum hotstar.txt --template template.prf \
     --rv-min -400 --rv-max 400 --vsini 150
 
+# CCF — chi-square template fit of a single star: give the resolution
+# (or --spectrograph) and the vsini, so the template has the line width
+# of the spectrum
+python rv_analysis.py ccf --spectrum spectrum.txt --template template.prf \
+    --ccf-mode chi2 --spectrograph SOPHIE --vsini 5
+
 # BF — binary star (SB2), two components (automatic component search)
 python rv_analysis.py bf --spectrum spectrum.txt --template template.prf \
     --components 2
@@ -1588,11 +1907,11 @@ glance.
 |---|---|
 | `--rv-min`, `--rv-max` | RV scan window [km/s]. Omit both for the automatic two-stage search (coarse ±900 km/s at 10 km/s, then refined around the peak) |
 | `--rv-step` | Fine RV step [km/s] |
-| `--ccf-mode {mask,template}` | `mask` (default): weighted line-mask CCF, hot-star safe. `template`: the full-spectrum cross-covariance |
+| `--ccf-mode {mask,template,chi2}` | `mask` (default): weighted line-mask CCF, hot-star safe. `template`: the full-spectrum cross-covariance. `chi2`: the chi-square template fit ([below](#the-chi-square-template-fit)) |
 | `--mask-depth` | Minimum template line depth for a mask entry |
-| `--keep-balmer` | Keep the hydrogen Balmer/Paschen lines in the mask (default: excluded) |
+| `--keep-balmer` | Keep the hydrogen Balmer/Paschen lines in the mask and in the chi-square fit (default: excluded) |
 | `--no-clean` | Skip the spike rejection and continuum re-flattening done before the correlation (on by default) |
-| `--chunks K` | Number of wavelength chunks for the chunk error (default 5; 0 = the width error only) |
+| `--chunks N` | Number of wavelength chunks for the chunk error. Not given (or `auto`): 5, within the limits of the spectrum; none for Gaia RVS spectra. 0 = off (the width error only). N ≥ 3: N chunks, or fewer when the spectrum does not allow N ([The chunk error and its limits](#the-chunk-error-and-its-limits)) |
 
 #### Cleaning and the RV error
 
@@ -1617,7 +1936,7 @@ cleaning off.
 **chunk error**. The report gives both:
 
 ```
-RV error            : from the CCF width (Zucker 2003): C = 0.8559, N = 199789 px; profile-fit error 0.0067 km/s; chunks: 0.0514 km/s (K = 5 of 5, q = 1.15, tau = 0.0914 km/s); adopted 0.0514 km/s = max(formal, chunks)
+RV error            : from the CCF width (Zucker 2003): C = 0.8559, N = 199789 px; profile-fit error 0.0067 km/s; chunks: 0.0514 km/s (K = 5 of 5, q = 1.15, tau = 0.0914 km/s; allowed 3-20); adopted 0.0514 km/s = max(formal, chunks)
 ```
 
 The **width error** is the one-dimensional maximum-likelihood error of
@@ -1640,18 +1959,12 @@ computed with the full template, so the line-mask and FFT velocities get
 the error of the same template match.
 
 The **chunk error** measures the RV again in K equal wavelength chunks of
-the overlap of spectrum and template (`--chunks`, default 5) and combines
-the K velocities with a random-effects model (DerSimonian & Laird 1986;
-the Hartung–Knapp–Sidik–Jonkman variance with q ≥ 1, Röver, Knapp &
-Friede 2015). In the report, tau is the scatter between the chunks that
-their own errors do not explain — template mismatch, continuum, blends
-that differ with wavelength — and q the variance factor. A Student t
-factor for K − 1 degrees of freedom (1.14 for K = 5) pays for estimating
-that scatter from a few chunks. A chunk narrower than 4 nm is not made
-(there are fewer chunks then), and with fewer than 3 usable chunks there
-is no chunk error. The width error sees only the noise; the chunk error
-also sees the template mismatch, so at high S/N it is usually the larger
-one.
+the overlap of spectrum and template (`--chunks`, five by default) and
+combines the K velocities with a random-effects model. The width error
+sees only the noise; the chunk error also sees the template mismatch, so
+at high S/N it is usually the larger one. How it works, how many chunks a
+spectrum allows and how to change the number: [The chunk error and its
+limits](#the-chunk-error-and-its-limits).
 
 The **profile-fit error** is the `curve_fit` covariance of the Gaussian
 fitted to the CCF. It shows how well a Gaussian describes the profile,
@@ -1663,6 +1976,215 @@ The adopted error goes into the error columns of `result_CCF.txt` and
 `#` comment. On HD 105637 (12 Neo-Narval spectra, S/N ≈ 10, 560–627 nm), a
 circular orbit fitted with the width errors gives χ²_red = 3.2; with the
 profile-fit errors it gives 41.
+
+#### The chunk error and its limits
+
+The chunk error checks the RV with the spectrum itself. RVCalPy does
+these steps:
+
+1. It cuts the overlap of the spectrum and the template into K chunks.
+   All chunks have the same width in wavelength.
+2. It measures the RV in each chunk, with the same method and settings as
+   for the whole range. A chunk counts when its peak is found and is not
+   at the edge of its search window.
+3. It combines the velocities of the chunks with a random-effects model
+   (DerSimonian & Laird 1986; the Hartung–Knapp–Sidik–Jonkman variance
+   with q ≥ 1, Röver, Knapp & Friede 2015). **tau** is the scatter between
+   the chunks that their own errors do not explain: template mismatch,
+   continuum, blends that change with wavelength. **q** is the variance
+   factor.
+4. It multiplies the result by a Student t factor for K − 1 degrees of
+   freedom. This factor pays for estimating the scatter from a few chunks:
+   1.32 for 3 chunks, 1.14 for 5, 1.06 for 10, 1.03 for 20.
+
+`ccf` and `todcor` report the larger of the formal error and the chunk
+error. `bf` keeps its own error and shows a chunk error only as a
+diagnostic, when you ask for chunks.
+
+**How to set the number of chunks.** On the command line with `--chunks`,
+in the GUI with the **Chunks** box of the CCF and TODCOR panels of
+**Method...** The batch dialog shows the value under *Settings for every
+spectrum*.
+
+| Command line | GUI box | What RVCalPy does |
+|---|---|---|
+| not given, or `--chunks auto` | empty | Automatic: 5 chunks for `ccf` and `todcor`, or fewer when the spectrum does not allow 5. No chunk error for Gaia RVS spectra, and none for `bf` |
+| `--chunks 0` | `0` | No chunk error: the formal error only |
+| `--chunks N`, N ≥ 3 | `N` | N chunks, or fewer when the spectrum does not allow N |
+| `--chunks 1`, `2` or less than 0 | the same | Refused: a chunk error needs at least 3 chunks |
+
+**The limits.** Each spectrum has its own limits. RVCalPy finds them
+before it measures:
+
+- **Minimum: 3 chunks.** With fewer chunks, the scatter between them
+  cannot be estimated.
+- **Maximum: the largest number of chunks K, at most 20, for which every
+  chunk**
+  - is at least 4 nm wide, and
+  - holds at least 20 template lines deeper than 5 % of the continuum.
+
+  RVCalPy counts from 3 chunks up and stops at the first count that fails
+  one of the two rules.
+- **Below the minimum.** When not even 3 chunks pass the rules, there is
+  no chunk error. The report says why.
+
+The lines are counted in the template as it is used for the measurement:
+
+- broadened to the resolution and the vsini, so that lines which blend
+  count as one line (a low-resolution or fast-rotating spectrum has fewer
+  lines),
+- inside the overlap of spectrum and template only,
+- only where the spectrum has data: gaps and cut-out regions do not count,
+- without the hydrogen lines.
+
+A chunk with too few lines gives a false peak or a very wide one. Then
+the chunk error measures that bad chunk, not the scatter of good
+velocities.
+
+**What the report shows.** The `RV error` line gives the allowed range
+and, when it is less, the number you asked for:
+
+```
+chunks: 0.0514 km/s (K = 5 of 5, q = 1.15, tau = 0.0914 km/s; allowed 3-20); adopted 0.0514 km/s = max(formal, chunks)
+chunks: 0.0336 km/s (K = 20 of 20, q = 1.03, tau = 0.1376 km/s; allowed 3-20, 40 asked); adopted 0.0336 km/s = max(formal, chunks)
+chunks: off (automatic for Gaia RVS spectra)
+chunks: none (this spectrum allows fewer than 3 chunks: each chunk needs >= 4 nm and >= 20 template lines; 36 lines over 23.9 nm)
+chunks: off (chunks = 0)
+```
+
+`K = k of n` means that k of the n chunks gave a velocity.
+
+In a batch, the screen shows a `chunks:` line for each spectrum that did
+not get the usual number (5, or the number you gave). The RV curve file
+then gets one line for the whole series, for example:
+
+```
+# chunk error over 39 spectra: 39 without (automatic for Gaia RVS); chunks asked: automatic
+# chunk error over 2 spectra: 2 with 20 chunks (the most the spectrum allows); chunks asked: 40
+```
+
+When every spectrum got the usual number, the file has no such line.
+
+**The limits of some spectra** (template 5215 K, log g 3.5):
+
+| Spectrum | Range | Lines | Allowed | Set by |
+|---|---|---|---|---|
+| SOPHIE example, R 75 000 | 450–650 nm | 3163 | 3–20 | the 20-chunk maximum |
+| HARPS example, R 115 000 | 450–650 nm | 3416 | 3–20 | the 20-chunk maximum |
+| Neo-Narval example, R 65 000 | 568–650 nm | 665 | 3–20 | the 20-chunk maximum |
+| Neo-Narval, R 65 000, vsini 15 km/s | 586–627 nm | 188 | 3–7 | lines |
+| SOPHIE example, cut | 500–530 nm | 724 | 3–7 | width |
+| SOPHIE example, cut | 500–510 nm | 250 | none | width |
+| LAMOST, R 1800 | 490–580 nm | 119 | 3–4 | lines |
+| LAMOST, R 1800 | 400–650 nm | 243 | 3–6 | lines |
+| Gaia RVS, R 11 500 | 846–870 nm | 36 | none | lines |
+
+So the automatic 5 chunks become 4 on the LAMOST spectrum above (490–580
+nm), and the Gaia RVS spectrum gets none even when you ask for them.
+
+**Why 20 lines.** On Gaia RVS spectra (24 nm, three strong Ca II lines)
+the chunks held 2–8 lines. They gave chunk errors up to about 100 km/s
+(a median of 35 km/s in one series), while the velocities scatter by
+4–11 km/s rms about Gaia's own RVs or about an orbit (TYC 1917-1311-1,
+HD 105637). The chunks of the HARPS, SOPHIE and Neo-Narval examples hold
+50 lines and more. The value 20 lies between the
+two cases. It is a choice, not a measured best value.
+
+**Which number to use.**
+
+- **Automatic** for ordinary work. The examples in this Guide use it.
+- **More chunks** (up to the maximum) give a better estimate of the
+  scatter and a smaller t factor. But a narrower chunk holds fewer lines,
+  and its velocity scatters more. So the error changes with the number:
+  on the SOPHIE example it is 0.0514 km/s with 5 chunks and 0.0336 km/s
+  with 20. Use one number for all spectra of a series, and compare errors
+  only between runs with the same number.
+- **Fewer chunks** (3 or 4) for a short range or a spectrum with few
+  lines.
+- **0** to see the formal error alone.
+
+**Gaia RVS spectra.** The chunk error is off automatically. RVCalPy knows
+a Gaia RVS spectrum from its header (`TELESCOP` or `INSTRUME` Gaia; a
+normalized copy keeps this) or from `--spectrograph Gaia-RVS`. You can
+ask for chunks with `--chunks N`, but with the template of a cool star
+the line rule refuses them (36 lines in 24 nm). The error is then the
+formal error, and on these spectra it is too small: the scatter of the
+velocities is 1.6–2.8 times the median formal error (CCF modes, against
+Gaia's own RVs for TYC 1917-1311-1 and against a first-look orbit for
+HD 105637; for the chi-square fit see the next section). The orbit step
+allows for errors that are too small: the single-lined orbit scales them
+by √χ²_red, and the SB2 orbit adds a model error. Read a single Gaia RVS
+error with care.
+
+#### The chi-square template fit
+
+`--ccf-mode chi2` (GUI: **Chi-square fit**) measures the RV with no
+correlation function. It fits the template to the spectrum itself, by least
+squares (Anglada-Escudé & Butler 2012, ApJS 200, 15; Zechmeister et al. 2018,
+A&A 609, A12):
+
+1. The template is moved to a trial velocity v.
+2. The spectrum is cut into pieces of at most 10 nm. In each piece the
+   moved template is multiplied by a straight line (the continuum) and
+   fitted to the spectrum.
+3. χ²(v) is the sum of the squared residuals of all pieces. Each piece is
+   weighted by its own residual scatter.
+4. The RV is the minimum of χ²(v): a parabola through the points around
+   the minimum gives it. The error is the width of that parabola at
+   Δχ² = 1.
+5. Pixels more than 5 standard deviations from the best model (cosmic
+   rays left over, telluric or emission lines the template does not have)
+   are left out, and steps 1–4 are done again.
+
+The search for the minimum is the same two-stage search as the CCF. The
+spectrum is cleaned first, and the hydrogen lines are left out unless
+`--keep-balmer`, as for the line mask. The RV error is the larger of the
+χ² error and the chunk error, as in the other modes. The report gives
+both, and the **residual rms** of the best fit (in continuum units).
+
+**The template is fixed.** The fit finds only the velocity and the
+continuum. It does not fit Teff, log g, [Fe/H] or vsini: you choose them,
+with the template file, `--vsini` and the resolution (`--spectrograph` or
+`--resolution`). The χ² fit uses the full line profiles, wings included,
+so it needs a template with the right line width much more than the line
+mask does. Give the resolution and the vsini. To compare two templates
+(or two vsini values) on the same spectrum, compare their residual rms:
+lower is a better match. At low S/N (≈ 10) the rms is set by the noise
+and does not choose between templates.
+
+**When to use it.** For a single star, or a single-lined binary, with a
+template that matches the spectrum. Tests:
+
+- Synthetic spectra (the template itself, moved and with noise, R = 50 000,
+  60 spectra per case): no bias (≤ 0.001 km/s), the right error size
+  (scatter / error = 1.00–1.05), and 1.5 times less scatter than the CCF
+  modes at S/N 20 and 100. With the template 12 km/s too sharp in vsini,
+  the scatter is 1.5 times larger than the CCF's and the error is too
+  large (safe side).
+- SOPHIE example: −35.7675 ± 0.0163 km/s (line mask −35.7965 ± 0.0514).
+- The 16 UVES spectra of the [CCF benchmark](README.md#benchmark), same
+  settings as the benchmark run: slope 1.000161 ± 0.000480 and median
+  |difference| 0.493 km/s against the published velocities (full-template
+  CCF: 1.000183 ± 0.000484 and 0.483 km/s); mean difference +0.05 km/s
+  (full template +0.17 km/s).
+- Gaia DR4 epoch spectra of TYC 1917-1311-1 (26 transits, R = 11 500):
+  rms 2.7 km/s against Gaia's own epoch RVs (line mask 3.9 km/s, full
+  template 11.2 km/s).
+
+**When not to use it.**
+
+- **Composite spectra.** One single-star template cannot fit the lines
+  of two or three stars, and the other stars' lines pull the minimum. On
+  HD 105637 (12 Neo-Narval spectra, S/N ≈ 10, 560–627 nm) an orbit of
+  fixed period leaves residuals with rms 8.8 km/s (4.5 km/s with the
+  template broadened to vsini 15 km/s), against 2.0 km/s with the
+  full-template CCF. Use `bf` or `todcor` for an SB2.
+- **Gaia RVS epoch spectra: the error.** There is no chunk error on these
+  spectra (see [The chunk error and its
+  limits](#the-chunk-error-and-its-limits)), so the error is the χ² error.
+  It is too small: the scatter against Gaia's own RVs (TYC 1917-1311-1,
+  2.7 km/s rms) is about 1.6 times it. The velocities are good (above);
+  read their error with care.
 
 ### `todcor` — two-dimensional correlation (blended SB2s)
 
@@ -1820,7 +2342,7 @@ included unchanged at the end of `rv_analysis.py`.
 | `--alpha` | Fix the light ratio instead of fitting it |
 | `--min-sep` | Exclude \|v₁ − v₂\| below this [km/s] from the peak search (default 0; the v₁ = v₂ ridge itself is always excluded) |
 | `--no-clean` | Skip the spike rejection / continuum re-flattening |
-| `--chunks K` | Chunks for the chunk error (default 5; 0 = off). The reported error is the larger of the formal error and the chunk error, as for `ccf` ([Cleaning and the RV error](#cleaning-and-the-rv-error)) |
+| `--chunks N` | Chunks for the chunk error, as for `ccf` (automatic: 5 within the limits of the spectrum; 0 = off). The reported error is the larger of the formal error and the chunk error ([The chunk error and its limits](#the-chunk-error-and-its-limits)) |
 | `--simulate`, `--sim-sep` | Torres-style self-calibration (see below) |
 
 **The log-λ grid is not optional.** TODCOR measures shifts in *pixels*, so a
@@ -2030,6 +2552,7 @@ when α is wildly implausible.
 | `--smooth` | BF smoothing FWHM [km/s]; default is the instrumental FWHM c/R when R is known, else σ = 2 bins |
 | `--svd-rcond` | Relative SVD cutoff; default automatic — the smallest cutoff that keeps the BF wing noise below a tenth of the peak |
 | `--profile {gauss,rot}` | Component profile: Gaussian (default) or Gray (1992) rotational profiles convolved with the instrumental Gaussian (give `--resolution`); with `rot` the fitted width **is** vsini |
+| `--vsini-c1`, `--vsini-c2`, `--vsini-c3` | A vsini [km/s] held fixed for that component in the rotational fit (`--profile rot`, 2 or 3 components; also on `batch`); see [A vsini held for C1, C2 or C3](#a-vsini-held-for-c1-c2-or-c3) |
 | `--min-sep` | Component-search scale [km/s]: the width a residual structure must survive to seed a new component |
 | `--guess`, `--guess-amp`, `--guess-sigma` | Per-component starting values, one per component; see [section 8](#8-bf-components-automatic-search-and-your-own-estimates) |
 | `--gamma` | Systemic velocity [km/s] for the phase-based component identification |
@@ -2100,11 +2623,16 @@ purpose), `--window` (default 20 nm: the B-spline's knot spacing, or for
 segment). Pass `--template` to
 overlay a synthetic spectrum on the check figure.
 
-`normalize` copies the target metadata (OBJECT, DATE-OBS, RA, Dec) from the
-raw FITS header — or from `--object/--ra/--dec/--obstime` — into the comment
-header of the output `*_norm.txt`, so a later `ccf`/`bf` run reads the
-coordinates straight from the normalized file and can compute the
-barycentric correction without re-entering them. The barycentric-frame
+`normalize` copies the header of the raw file — whatever its format: an
+ESO, LAMOST or Gaia FITS, a VOTable, a PolarBase table — or the values of
+`--object/--ra/--dec/--obstime` into the comment header of the output
+`*_norm.txt`, as `# KEY = value` cards: OBJECT, DATE-OBS, EXPTIME, the
+epoch note, RA, DEC, SITELON/SITELAT/SITEALT, INSTRUME, TELESCOP, SPECSYS
+(or BARYFRAME), BERV, SPEC_RES, `VACUUM = F` (and `VAC2AIR` when the file
+was converted from vacuum), WAVELMIN/WAVELMAX [nm], and T0/PERIOD when an
+ephemeris is given. A later `ccf`/`bf` run reads the coordinates straight
+from the normalized file and can compute the barycentric correction
+without re-entering them. The barycentric-frame
 evidence (INSTRUME, SPECSYS or a BARYFRAME verdict card, BERV) is copied
 too, so `barycheck` and the automatic check in `batch` keep working on
 the normalized ASCII file. For a PolarBase spectrum the metadata comes from
@@ -2184,7 +2712,9 @@ across and V₁ up; the legend then shows b itself, −M₂/M₁ = −q.
 swaps not repaired (the GUI default):
 
 1. **The line** V₁ = a + b·V₂ is fitted with the errors of *both*
-   velocities (orthogonal distance regression). For a straight line that
+   velocities (orthogonal distance regression; where SciPy has no
+   `scipy.odr`, the York et al. 2004 fit of the same χ², with the same
+   result). For a straight line that
    minimises
 
    ```
@@ -2484,7 +3014,10 @@ of the same pairs (no swap repair of its own), drawn in
 ```
 
 The period, the eccentricity and the masses need the velocities folded on
-time; `orbit` does that. It stands on its own — the Wilson plot is a separate
+time; `orbit` does that. The orbit is a first look at the data, not a
+final solution: it fits a Keplerian orbit and no more (no light-travel
+time, no apsidal motion). A published orbit should come from a dedicated
+orbit code. It stands on its own — the Wilson plot is a separate
 tool (`wilson`, the main window's **Wilson plot...**), not a step of the
 orbit. Swapped epochs (RV1 and RV2 exchanged) are found against the orbit
 itself, where a swap changes each velocity by the whole |V₁ − V₂|, so it is
@@ -2531,7 +3064,8 @@ component by number or by name, apply here too.
 | `--exclude-conjunctions PHASE` | Leave out the epochs closer than PHASE (a fraction of the period, e.g. 0.083) to a conjunction of the fitted orbit — eclipses. They stay in the RV table and the figure |
 | `--robust` | Student-t likelihood of free ν (heavy tails), with the total errors |
 | `--no-offsets` | One zero point for all data sets. By default every `# ==== name ====` data set after the largest gets its own velocity offset |
-| `--two-gammas` | Component 2 gets its own systemic velocity, reported as γ₂ − γ₁ |
+| `--two-gammas` | Component 2 gets its own systemic velocity, reported as γ₂ − γ₁ (GUI: **Separate gamma for component 2**) |
+| `--sb1` | The single-lined orbit of the RV1 column only, a first look; automatic for a table with no RV2 column. See [A single-lined orbit: a first look](#a-single-lined-orbit-a-first-look) |
 | `--third-star` | Hierarchical triple — the binary's γ follows the third star's velocity, γ + β₃ (RV3 − ⟨RV3⟩), β₃ free. Needs an RV3 column. See [The third star](#the-third-star) |
 | `--conf N` | Write every error of the orbit files at N sigma — 1, 2 or 3: the parameter table, the posterior table and the RV table. The fit is not changed. See [Errors at 2 or 3 sigma](#errors-at-2-or-3-sigma) |
 | `--rv3-col`, `--err3-col` | With `--third-star`: the RV3 column and its error column, by number or name (default: the RV3 column of the RV1 layout, e.g. `RV3[km/s]` beside `RV1[km/s]`) |
@@ -3051,6 +3585,48 @@ program:
 | `median`, `err_minus`, `err_plus` | The posterior median — the value to quote — and its distances down to the 16th and up to the 84th percentile |
 | `prior_min`, `prior_max` | The edges of the uniform prior box the sampler was confined to (`nan` for a derived quantity, which has no prior of its own) |
 
+### A single-lined orbit: a first look
+
+```
+   spectra -> CCF/BF -> RV1 -> ORBIT (SB1)
+```
+
+For a single-lined star, `orbit` fits the velocities of one component. It
+runs when the table has an RV1 column but no RV2 column (a `batch` with
+`--components 1`, a CCF series), or with `--sb1` on any table (then only
+RV1 is used). In the GUI, the **Orbit...** dialogs run it the same way,
+and the **SB1 orbit (RV1 only, first look)** tick forces it.
+
+The fit is kept simple on purpose. It is a first look, not a final
+solution:
+
+- the parameters are P, T0, K1 and γ, and e and ω with `--eccentric`
+  (circular by default, with ω = 90° as for the double-lined orbit, so T0
+  is then a conjunction);
+- the period is searched, or held within ±0.1 % of `--period`. The search
+  first fits a sine at every trial period (a periodogram), then fits the
+  orbit from the best few periods and their halves and doubles. It takes
+  about a second;
+- every data set after the first gets its own zero-point offset, as in
+  the double-lined orbit (`--no-offsets` turns this off);
+- the errors are the least-squares errors, scaled by √χ²_r. There is no
+  posterior, no model error and no swap check;
+- the report gives P, T0, e, ω, K1, γ, the mass function f(m) and
+  a₁ sin i, the rms and χ²_r. The errors of f(m) and a₁ sin i treat P, K1
+  and e as independent.
+
+Options of the double-lined orbit that do not apply (the posterior, the
+model error, the third star, a separate γ, the epochs near a conjunction)
+are named in the report as not used.
+
+Use `--sb1` on a double-lined table with care. The orbit then takes RV1
+as it stands, and an epoch where RV1 holds the secondary (a swap) is
+simply a bad point: on LL Aqr one such epoch scales the errors by about 12.
+
+On a synthetic star (P = 7.3 d, K = 35 km/s, e = 0.25, 22 epochs, 0.3–0.7
+km/s noise), 100 noise realizations gave pull rms 1.0–1.2 for P, e, K1
+and γ, with no bias.
+
 ### `header` — what is actually in the file
 
 ```bash
@@ -3083,7 +3659,9 @@ missing:
 =============== SPECTRUM HEADER =============
 File       : ADP.2014-09-24T09:43:51.650.fits
 Format     : FITS, 2 HDUs: binary table (WAVE, FLUX, ERR)
+Wavelength : 378.14-691.31 nm, air   (column WAVE: UCD 'em.wl;obs.atmos')
 Instrument : HARPS   (INSTRUME)   [built-in: R = 115000]
+Resolution : R = 80000   (SPEC_RES)
 Telescope  : ESO-3.6   (TELESCOP)
 Target     : LL-Aqr   (OBJECT)
 RV info    : ESO DRS BERV = -4.2699   (Barycentric Earth Radial Velocity)
@@ -3107,19 +3685,26 @@ from the wrong place, and a summary that only prints `OBJECT: LL-Aqr` cannot
 show you that. `Format` names the layout the reader actually made of the
 file, and `Instrument` is looked up in the built-in
 [spectrograph table](#6-instruments-and-observatories) so you can see at once
-whether `--spectrograph` will be recognized.
+whether `--spectrograph` will be recognized. `Wavelength` gives the range of
+the file and its medium: `air`, `air assumed (the file does not say)`, or
+`VACUUM - converted to air when the spectrum is used`
+([Air and vacuum wavelengths](#air-and-vacuum-wavelengths)); for a file
+that is not a spectrum (a raw frame, an APEX file) it says why.
+`Resolution` is printed when the file gives its resolving power
+(`SPEC_RES` of the ESO products), and a `Note` line describes a format
+(an APEX radio file, the collection of a VOTable).
 
 Each field is filled from the first source that has it:
 
 | Field | Read from |
 |---|---|
-| Instrument | `INSTRUME`, `INSTRUM`, `INSTRUMENT`, `ESO INS ID`, `ESO SEQ ARM`; the `OHP …` keyword prefix identifies SOPHIE, which names itself in no card; the Neo-Narval sequence cards identify Neo-Narval |
+| Instrument | `INSTRUME`, `INSTRUM`, `INSTRUMENT`, `ESO INS ID`, `ESO SEQ ARM`; the `OHP …` keyword prefix identifies SOPHIE, which names itself in no card; the Neo-Narval sequence cards identify Neo-Narval; LAMOST (`LAMOST-LRS`/`LAMOST-MRS`) and the Gaia archive (`Gaia-RVS`) by their headers; a VOTable's `DataID.Instrument` |
 | Telescope | `TELESCOP`, `TELESCOPE`, `ESO TEL NAME` |
-| Target | `OBJECT`, `OBJNAME` (Demetra), `TARGNAME`, `TARGET`, `ESO OBS TARG NAME`, `OHP TARG NAME`, else the PolarBase `.meta` (`Object name`), else the file name |
-| DATE-OBS | `DATE-OBS`, `DATE_OBS`, `OHP OBS DATE START`, else the PolarBase `.meta` (`Observation date`), else the file name |
+| Target | `OBJECT`, `OBJNAME` (Demetra), `TARGNAME`, `TARGET`, `ESO OBS TARG NAME`, `OHP TARG NAME`, else the PolarBase `.meta` (`Object name`), else the file name; LAMOST: `DESIG` when `OBJNAME` is a catalogue number; Gaia: `Gaia DR3 <source_id>`, or `Gaia DR4 <source_id>` for a DR4 product (`COLLECT`); a VOTable: `Target.Name`, `designation` or the title |
+| DATE-OBS | `DATE-OBS`, `DATE_OBS`, `OHP OBS DATE START`, else the PolarBase `.meta` (`Observation date`), else the file name; a VOTable: `TimeAxis.Coverage.Location` (MJD). In UTC: a `TIMESYS` of TAI, TT, TDB, TCB or GPS is converted; a Gaia epoch spectrum: `TMID` + `MJDREF`, a barycentric JD in TCB, given as BJD_TDB (see *Gaia RVS spectra* in section 3) |
 | RA/Dec | `RA`/`DEC`, `OBJCTRA`/`OBJCTDEC`, `RA-OBJ`/`DEC-OBJ`, PolarBase `RA_TARG`/`DEC_TARG`, or the packed sexagesimal `OHP TARG ALPHA`/`DELTA`; else the PolarBase `.meta` (`RA`/`DEC`); `--resolve` falls back to SIMBAD |
 | EXPTIME | `EXPTIME`, `EXPOSURE`, `ITIME`, `TELAPSE`, else the PolarBase `.meta` (`Texposure`), else the file name |
-| Site | ESO `TEL GEOLON/…`, Neo-Narval `LONGITUD/…`, `GEOLON/…`, `OBSGEO-L/…`, `LONG-OBS/…`, `SITELON/…` (written by `normalize`), `OBS-LONG/…`, Demetra `GEO_LONG/…` and `BSS_LONG/…`; then the instrument's home observatory; then the file name |
+| Site | ESO `TEL GEOLON/…`, Neo-Narval and LAMOST `LONGITUD/…`, `GEOLON/…`, `OBSGEO-L/…`, `LONG-OBS/…`, `SITELON/…` (written by `normalize`), `OBS-LONG/…`, Demetra `GEO_LONG/…` and `BSS_LONG/…`, APEX `SITELONG/…`; a file with no altitude card gets the altitude of the built-in observatory there; then the instrument's home observatory; then the file name |
 | Epoch | The note explaining what the timestamp *is* — exposure start, mid-exposure, or the mid-time of a sub-exposure sequence — for the conventions where that differs |
 | Bary frame | The keyword vocabulary of [section 7](#7-barycentric-frame-what-the-headers-say-and-who-decides) |
 | PolarBase | Printed for PolarBase spectra only: `normalized` (`<odo>i`) or `not-normalized` (`<odo>i_u`), from `PBPRODUCT` (written by `normalize`), `FLUX_CAL` (`.fts`), the `.s` title line, `.meta` `Normalized`, or the `_u` in the name, in that order |
@@ -3400,20 +3985,25 @@ connections.
   ESPRESSO, UVES, FEROS, SOPHIE, CORALIE, PEPSI, NARVAL, ESPaDOnS, MIKE, PFS,
   GHOST, STELES, CHIRON, DAO, CRIRES+, NIRPS, WINERED, FLAMES-GIRAFFE,
   X-shooter, MagE, M2FS, IFUM, GMOS, SOXS, FIRE, FORS2, MUSE, LDSS3, EFOSC2,
-  KMOS, Flamingos-2, TripleSpec, …) plus the **Gaia RVS** (R = 11 500). Print
-  the full table with `python rv_analysis.py --list-spectrographs`, or set R
-  directly with `--resolution`.
+  KMOS, Flamingos-2, TripleSpec, EMMI, ISAAC, SOFI, LAMOST-LRS, LAMOST-MRS,
+  DFBS, …) plus the **Gaia RVS** (R = 11 500). Print the full table with
+  `python rv_analysis.py --list-spectrographs`, or set R directly with
+  `--resolution`. An ESO product states its own resolving power
+  (`SPEC_RES`, shown by **Header**): for X-shooter, FORS2 or SOFI it
+  depends on the slit and the grism, so it is the better value there.
 - **Observatory** — `--site` accepts a built-in observatory name
-  (`paranal`, `lasilla`, `ctio`, `ohp`, `tug`, `dag`, `kreiken`, `lco`, `soar`,
-  `tng`, `dao`, …), a `lonE,lat,alt` string in degrees/metres for a site not
+  (`paranal`, `lasilla`, `ntt`, `ctio`, `ohp`, `tug`, `dag`, `kreiken`, `lco`,
+  `soar`, `tng`, `dao`, `lamost`, `apex`, `byurakan`, …), a `lonE,lat,alt`
+  string in degrees/metres for a site not
   in the list, or an astropy `of_site` name. The coordinates (longitude
   East-positive) drive the barycentric correction, including the diurnal
   term, matching the MIDAS `comp/bary` convention. List the built-in sites
   with `python rv_analysis.py --list-observatories`.
 
   **Leave it out and the observatory is read from the file itself** —
-  `LONGITUD/LATITUDE/OBSELEV` (Neo-Narval), `ESO TEL GEOLON/GEOLAT/GEOELEV`,
-  `GEOLON/GEOLAT/GEOELEV`, `OBSGEO-*`, `LONG-OBS/LAT-OBS/ALT-OBS` — and the
+  `LONGITUD/LATITUDE/OBSELEV` (Neo-Narval; LAMOST without the altitude),
+  `ESO TEL GEOLON/GEOLAT/GEOELEV`, `GEOLON/GEOLAT/GEOELEV`, `OBSGEO-*`,
+  `LONG-OBS/LAT-OBS/ALT-OBS`, `SITELONG/SITELAT/SITEELEV` (APEX) — and the
   line
 
   ```
@@ -3459,6 +4049,12 @@ is checked against the data rather than assumed — telluric lines are fixed
 in the observer frame, and in the O₂ A band (7594–7660 Å) two epochs whose
 BERV differs by 18.5 km/s put them at the same place to 0.2 km/s, where a
 barycentric scale would have moved them by the full 18.5 km/s.
+
+**Gaia** spectra come from a spacecraft, so no v_bary is ever computed
+for them: a DR4 epoch spectrum is already barycentric (`corrected
+(BARYCENT)`), and a DR3 mean spectrum is in the star's rest frame
+(`corrected (SOURCE)`). See *Gaia RVS spectra* in
+[section 3](#observed-spectrum).
 
 **PolarBase (ESPaDOnS / NARVAL `<odometer>i.s`, `<odometer>i_u.s`)** is the opposite case:
 its wavelengths are **already heliocentric**, so use `--no-bary` (untick the
@@ -3761,6 +4357,53 @@ last — the order sets the C1/C2/... labels. With amplitudes given,
 `curve_fit` starts directly from your `[amp, RV, sigma]` values, exactly
 like the reference notebook.
 
+### A vsini held for C1, C2 or C3
+
+When the vsini of a component is known — from epochs where the components
+are well apart, or from the literature — it can be **held fixed** in the
+fit of that component, while its RV and amplitude are still fitted. This
+helps most where the profiles blend (near a conjunction) or where a faint
+component is not well defined by the data.
+
+- **GUI:** the vsini box has a choice beside it: **All**, **C1**, **C2**,
+  **C3**. Choose C1, type its vsini, choose C2, type its vsini, and so on;
+  the box always shows the value of the choice beside it, and a grey line
+  under it lists the held values (*held (BF): C1 9, C3 2.5*). An empty box
+  means that component's vsini is fitted. **All** is the template
+  broadening of every method (CCF, TODCOR, BF), as without a choice.
+- **Command line:** `--vsini-c1 9 --vsini-c2 9 --vsini-c3 2.5` on `bf` and
+  `batch`.
+
+A held vsini needs **Fit profile = Rotational (Gray)** (`--profile rot`)
+and 2 or 3 components; otherwise the run stops with a message. A value for
+a component that is not fitted (C3 in a 2-component run) is left out with
+a note. The value is held in the profile fit and in the Bayesian step (that
+width is not sampled; everything else of the Bayesian step is the same).
+With initial guesses the components are named by your guesses, so the
+held values go straight into the fit. Without guesses the free fit runs
+first and names the components (by BF area, or by orbital phase with an
+ephemeris); then the fit runs again from it with the held values, and the
+names are kept — the labels are not set again from the Bayesian result.
+
+Keep **All** empty for a BF with held values: a template broadened by a
+vsini makes every BF peak narrower than the star's own profile, and the
+held values would no longer be the stars' vsini (the run warns).
+
+**Which values to hold.** The fitted width is the vsini of the rotational
+profile model, which is convolved with the instrumental profile but not
+with the BF smoothing, so it comes out somewhat above the true vsini of a
+slow rotator. Hold values measured by the same free rotational fit (same
+spectrograph, same Range and settings) on epochs where the components are
+well apart. On a synthetic triple (true vsini 20, 20 and 5 km/s at R = 65 000)
+the free fit gave 20.2, 20.2 and 6.06 km/s; holding the tertiary at
+6.06 km/s left its RV where the free fit put it (−10.001 km/s, true −10),
+holding it at the true 5 km/s moved it by 0.11 km/s.
+
+The report gives `vsini=… km/s fixed` for each held component and a line
+`vsini held fixed : …`; `result_BF.txt` gets a `# vsini` line, the
+`batch` curve file a `# vsini held fixed:` line, and the batch report a
+`vsini held` line.
+
 ## 9. BF velocity step and the reliability of the RV errors
 
 The Gaussians are fitted to the BF **sampled on a grid of step `dv`**, so a
@@ -3921,8 +4564,8 @@ RV error C1: Bayesian (posterior median, 16-84 %) -35.7701 -0.0125 +0.0123 km/s;
 Bayesian BF: 5 segments, AR noise orders 9, 10, 10, 27, 5, 1858 gap pixels left out; emcee 32 x 8000, tau 82
 ```
 
-and a `batch` curve file gets a `# bayes` row per epoch (errors below and
-above the median, the profile-fit RV and error, the AR orders).
+The result files (`result_BF.txt`, `result_RV_curve.txt`, the batch report)
+hold the final RV and its error only.
 
 **Why.** The profile fit of the smoothed BF fits correlated BF bins as if
 they were independent points. Its velocities lose most of the information
@@ -4131,31 +4774,54 @@ SB2 velocities.
 
 ## 11. Outputs
 
+**Every output keeps the ephemeris and the wavelength range** of its run,
+when the run had them: the result files and profile tables as two comment
+lines,
+
+```
+# ephemeris: T0 = 2457012.12345 BJD, P = 4.458341 d
+# wavelength range: 520.00-580.00 nm
+```
+
+(the screen report as `Ephemeris` and `Wavelength range` lines), the RV
+curve, the batch report, the orbit files (`wavelength range` and `input
+ephemeris` of the RVs; the fitted T0 and P are in the table), the Wilson
+file, the shifted spectra (`T0`, `PERIOD`, `WAVELMIN`, `WAVELMAX` cards),
+the normalized and air copies (cards), the exported plot data, and the
+figures — in the PNG metadata (`Description`; PDF: `Subject`), so nothing
+is drawn over the data. The wavelength range is the one measured: the
+spectrum's pixels inside **Range** (`--wave-min/--wave-max`) and inside the
+template; for TODCOR the common grid. The ephemeris is the one of the run
+(T0 and P of the main window or `--t0/--period`, VarAstro's when fetched).
+A spectrum converted from vacuum also gets its `Wavelengths : ...` line.
+
 | File | Content |
 |---|---|
-| `result_BF.txt` | **The essentials only**: the spectrum, the template, BJD_TDB, the phase, v_bary and whether it was added; then one line that says what the RV and its error are, and the table — `component RV[km/s] RV_err[km/s]` (with the correction applied: `RV_raw`, `RV_raw_err`, `RV_bary`, `RV_bary_err`); then the labels in one line, and a `WARNING:` line only when there is something to warn about (low S/N, a blended or degenerate fit, labels set again from the Bayesian result, a short chain, v_bary added against the header, an epoch with no time of day). A heliocentric spectrum (PolarBase) run with `--no-bary` gets a `helio -> bary term` line. Long lines are wrapped at 78 characters; `numpy.loadtxt` reads the table directly. The profile fit, the noise model, the sampler and the line check are in the report on the screen and the run log; `amp`, the widths and the light ratios are in the report and the figure |
-| `result_CCF.txt` | The RV with its error, uncorrected and barycentric-corrected, and the continuum S/N; the `# RV error:` line gives the width error (C, N), the profile-fit error and the chunk error. A heliocentric spectrum run with `--no-bary` gets a last `helio_to_bary[km/s]` column holding the term already added to `RV`; `result_TODCOR.txt` and `result_RV_curve.txt` get the same column. Low-S/N and low-significance results carry explicit warnings (low S/N is the dominant source of spurious RVs — Katz et al. 2025) |
+| `result_BF.txt` | **The essentials only**: the spectrum, the template, BJD_TDB, the phase, v_bary and whether it was added; then one line that says what the RV and its error are, and the table — `component RV[km/s] RV_err[km/s]` (with the correction applied: `RV_bary`, `RV_bary_err`; v_bary is the line above); with a vsini held for C1/C2/C3, a `# vsini` line names the held values; then the labels in one line, and a `WARNING:` line only when there is something to warn about (low S/N, a blended or degenerate fit, labels set again from the Bayesian result, a short chain, v_bary added against the header, an epoch with no time of day). A heliocentric spectrum (PolarBase) run with `--no-bary` gets a `helio -> bary term` line. Long lines are wrapped at 78 characters; `numpy.loadtxt` reads the table directly. The profile fit, the noise model, the sampler and the line check are in the report on the screen and the run log; `amp`, the widths and the light ratios are in the report and the figure |
+| `result_CCF.txt` | The RV with its final error (with the correction applied the corrected RV and `bary_corr`, the v_bary added) and the continuum S/N; how the error was found — the width error (C, N), the profile-fit error and the chunk error — is in the report on the screen and the run log. A heliocentric spectrum run with `--no-bary` gets a last `helio_to_bary[km/s]` column holding the term already added to `RV`; `result_TODCOR.txt` and `result_RV_curve.txt` get the same column. Low-S/N and low-significance results carry explicit warnings (low S/N is the dominant source of spurious RVs — Katz et al. 2025) |
 | `result_BF_trace.png` / `<spectrum>_BF_trace.png` | With `--bf-trace`: the trace plot of the Bayesian step (log-probability and every RV, all walkers from step 0, the burn-in dashed and the discarded part shaded); 200 dpi |
-| `result_CCF.png` / `result_BF.png` | Fit figure (BF: one dashed profile per component with `amp` and RV in the legend) |
+| `result_CCF.png` / `result_BF.png` | Fit figure, with the numbers of the result file: CCF, the Gaussian with the RV and its error as in `result_CCF.txt` (the larger of the width and chunk errors); BF, one dashed profile per component with `amp` and RV in the legend |
 | `result_CCF_linecheck.png` / `result_BF_linecheck.png` / `result_TODCOR_linecheck.png` | Model reliability check: observed spectrum against the template broadened and shifted to the measured RV, around lines chosen **for this star** from a list of ~95 hydrogen, hot-star (He I/II, Si II–IV, Mg II, C II, N II, O II, Al III, Fe III, Ne I) and cool-star (Ca II H & K, Fe I/II, Ca I, Mg I, Ti II, Sr II, Ba II, and past 700 nm the Ca II infrared triplet 8498/8542/8662) lines. A line is checked only when the model itself shows it: its minimum lies on the catalogue wavelength, it is at least 2 % deep, and at least half as deep as the deepest feature in its window. The strongest **4 per 50-nm band over 400–600 nm** and 2 per band elsewhere are kept, only inside the analysed range, and never two whose windows overlap (Balmer ±30 Å, He ±10–12 Å, metals ±6 Å). Na I D is excluded, since interstellar absorption is in no stellar model. With more than 4 lines the figure has two columns. **Strong-line fallback**: when the metal lines of the window are poor — fewer than 2, or their median r below 0.5 — the check adds the first two of **Ca II H & K → Mg I b triplet → Hβ → Hα** that can be checked, so **Hα is the last option**. They are looked for in the **whole spectrum**, mostly outside the RV window, so they test the same model where the RV was not measured. A line counts as available only where the data fill its panel, the template covers it and the observed pixel-to-pixel S/N is at least 3 (a noise-only panel judges the noise, not the solution). Observed and model are both normalized locally, by a straight line through each panel's upper envelope, so a raw spectrum and the never-reached continuum around Ca II H & K are compared fairly. These panels are titled "(fallback)" and their rows in `result_*.txt` carry the same name. On Neo-Narval epochs measured in 634–653 nm the result is often Hα alone: Ca II H & K are not in the 5215 K template (it starts at 450 nm), Hβ falls in orders the pipeline could not normalize, and the Mg b orders sit at S/N ≈ 2. **CCF:** the CCF measures no line-broadening kernel (its peak width also contains the template's own lines, and for hot stars it is far from Gaussian), so the Gaussian kernel is fitted to the non-hydrogen windows with a free continuum level and depth scale per window. RV and template stay fixed, and the depth ratios printed are those of the unscaled model. **Reading it:** a good RV with a matching template gives r ≈ 1 and depth O/M ≈ 1. A line at the right place but with the wrong strength (He I deeper and metal lines weaker than the model, say) means the template has the wrong temperature, not the wrong RV |
-| `result_TODCOR.txt` / `.png` | `todcor` mode: both velocities with errors, one row per component — with the correction applied as `RV_raw`, `RV_raw_err`, `RV_bary`, `RV_bary_err` and `bary_corr` (the v_bary added), like `result_CCF.txt` / `result_BF.txt`; with `--no-bary` as `RV`, `RV_err` and a `# v_bary` comment line — the fitted α and which component is brighter, the peak correlation, and whether the exact or regular normalization ran. The figure has three panels: the **2-D surface** with its maximum marked, the **cut at v2** and the **cut at v1**, with **v1 in royal blue, v2 in maroon** (see [Reading the TODCOR figure](#reading-the-todcor-figure)) |
-| `result_CCF_profile.txt` / `result_BF_profile.txt` / `result_TODCOR_profile.txt` | The measured profile as plain whitespace-separated columns, for plotting it outside the program — one row per velocity sample. Columns: `RV[km/s]`, the velocity axis in the frame of the **reported** RVs (v_bary added when the correction is applied, the helio→barycentric term for a heliocentric spectrum, otherwise equal to `RV_raw`), so the peak sits at the RV in `result_*.txt`; `RV_raw[km/s]`, the measured frame (the figure is drawn on `RV` — corrected when the correction is applied); then **CCF**: `CCF` (the combined correlation) and `fit` (the fitted Gaussian on its baseline); **BF**: `BF` (the smoothed broadening function) and `fit` (the sum of the fitted component profiles); **TODCOR**: `corr_v1` (the 2-D correlation along v₁ at the fitted v₂) and `corr_v2` (along v₂ at the fitted v₁) — the two cuts through the peak — then `ccf_1d` (the 1-D CCF against template 1, not drawn in the figure) and `ccf_fit` (its two-Gaussian fit; neither is drawn — the figure shows `corr_v1` and `corr_v2`, the two cuts), on one axis. The header line names the columns; plot e.g. column 1 against column 3 (`gnuplot: plot "result_BF_profile.txt" u 1:3`, or `numpy.loadtxt(...)` and columns 0 and 2). Written by Save when ticked, by each kept epoch of **Save all kept...**, and always by `ccf`/`bf`/`todcor` on the command line |
-| `result_CCF_shifted.fits` / `result_BF_shifted_C<k>.fits` / `result_TODCOR_shifted_C<k>.fits` | The analysed spectrum moved to the star's rest frame, one file per component (no `_C<k>` when there is one). Every order of the input file is shifted by λ_rest = λ / (1 + RV_raw/c). The shift is the **measured** velocity `RV_raw`, the shift actually present in the file's wavelengths; the barycentric correction moves no pixel, so it is not part of the shift. **Primary HDU:** 1-D flux on a uniform linear grid in Å (`CRVAL1`/`CDELT1`/`CRPIX1`, `CTYPE1 = WAVE`, step = the finest input pixels; overlapping orders averaged), for IRAF `splot`, iSpec or any 1-D FITS viewer. **`SPECTRUM` extension:** binary table `WAVE` [Å], `FLUX`, `ORDER` with the shifted pixels exactly, no resampling; `read_spectrum` reads this table, so a re-run uses the exact pixels. Header cards: `OBJECT`, `DATE-OBS`, `EXPTIME`, `RA`, `DEC`, `INSTRUME` (when known), `RVSHIFT` [km/s], `COMPON`, `METHOD`, `ORIGFILE`, and `SPECSYS = SOURCE`, which the header check reads as "already corrected", so applying a barycentric correction to the file draws the double-correction warning. Written by Save when ticked, by each epoch of the GUI batch's **Save all kept...**, and by `ccf`/`bf`/`todcor` on the command line |
+| `result_TODCOR.txt` / `.png` | `todcor` mode: both velocities with their final errors, one row per component — with the correction applied as `RV_bary`, `RV_bary_err` and `bary_corr` (the v_bary added), like `result_CCF.txt` / `result_BF.txt`; with `--no-bary` as `RV`, `RV_err` and a `# v_bary` comment line — the fitted α and which component is brighter, the peak correlation, and whether the exact or regular normalization ran. The figure has three panels: the **2-D surface** with its maximum marked, the **cut at v2** and the **cut at v1**, with **v1 in royal blue, v2 in maroon** (see [Reading the TODCOR figure](#reading-the-todcor-figure)) |
+| `result_CCF_profile.txt` / `result_BF_profile.txt` / `result_TODCOR_profile.txt` | The measured profile as plain whitespace-separated columns, for plotting it outside the program — one row per velocity sample. Columns: `RV[km/s]`, the velocity axis in the frame of the **reported** RVs (v_bary added when the correction is applied, the helio→barycentric term for a heliocentric spectrum, otherwise equal to `RV_raw`), so the peak sits at the RV in `result_*.txt`; `RV_raw[km/s]`, the measured frame (the figure is drawn on `RV` — corrected when the correction is applied); then **CCF**: `CCF` (the combined correlation) and `fit` (the fitted Gaussian on its baseline), or with `--ccf-mode chi2` `dchi2` (Δχ², zero at the minimum) and `parabola` (the parabola at the minimum, empty elsewhere); **BF**: `BF` (the smoothed broadening function) and `fit` (the sum of the fitted component profiles); **TODCOR**: `corr_v1` (the 2-D correlation along v₁ at the fitted v₂) and `corr_v2` (along v₂ at the fitted v₁) — the two cuts through the peak — then `ccf_1d` (the 1-D CCF against template 1, not drawn in the figure) and `ccf_fit` (its two-Gaussian fit; neither is drawn — the figure shows `corr_v1` and `corr_v2`, the two cuts), on one axis. The header line names the columns; plot e.g. column 1 against column 3 (`gnuplot: plot "result_BF_profile.txt" u 1:3`, or `numpy.loadtxt(...)` and columns 0 and 2). Written by Save when ticked, by each kept epoch of **Save all kept...**, and always by `ccf`/`bf`/`todcor` on the command line |
+| `result_CCF_shifted.fits` / `result_BF_shifted_C<k>.fits` / `result_TODCOR_shifted_C<k>.fits` | The analysed spectrum moved to the star's rest frame, one file per component (no `_C<k>` when there is one). Every order of the input file is shifted by λ_rest = λ / (1 + RV_raw/c). The shift is the **measured** velocity `RV_raw`, the shift actually present in the file's wavelengths; the barycentric correction moves no pixel, so it is not part of the shift. **Primary HDU:** 1-D flux on a uniform linear grid in Å (`CRVAL1`/`CDELT1`/`CRPIX1`, `CTYPE1 = AWAV`: air wavelength, step = the finest input pixels; overlapping orders averaged), for IRAF `splot`, iSpec or any 1-D FITS viewer. **`SPECTRUM` extension:** binary table `WAVE` [Å], `FLUX`, `ORDER` with the shifted pixels exactly, no resampling; `read_spectrum` reads this table, so a re-run uses the exact pixels. Header cards: `OBJECT`, `DATE-OBS`, `EXPTIME`, `RA`, `DEC`, `INSTRUME` (when known), `RVSHIFT` [km/s], `COMPON`, `METHOD`, `ORIGFILE`, `WAVELMIN`/`WAVELMAX` [nm] (the range measured), `T0`/`PERIOD` (with an ephemeris), and `SPECSYS = SOURCE`, which the header check reads as "already corrected", so applying a barycentric correction to the file draws the double-correction warning. Written by Save when ticked, by each epoch of the GUI batch's **Save all kept...**, and by `ccf`/`bf`/`todcor` on the command line |
 | `result_TODCOR_selfcal.txt` | `todcor --simulate`: recovered velocities, bias, α and the `swap` column at each tested separation |
-| `result_RV_curve.txt` / `.png` | `batch` mode, and the GUI batch's **Save all kept...**: spectrum, BJD, phase and per-component RVs for the whole series. In `batch` mode, components varying by more than 3 km/s peak-to-peak between epochs are flagged as binarity/variability candidates (Katz et al. 2025) in a comment above the table. Same columns either way, so both feed `wilson` and `orbit` directly, and `--star` selects one star out of a file that holds two. The figure is a single panel, `RV [km/s]` against `Phase` (or `BJD_TDB` without an ephemeris), titled with the frame the curve is in |
+| `result_RV_curve.txt` / `.png` | `batch` mode, and the GUI batch's **Save all kept...**: spectrum, BJD, phase and per-component RVs with their final errors for the whole series (with the correction applied `RVk_bary`, `RVk_bary_err` and `bary_corr`), the template by its file name and the `# wavelength range:` measured. Without the barycentric correction, the RV of a heliocentric spectrum (LAMOST, PolarBase) includes the small helio→barycentric term, which a last `helio_to_bary[km/s]` column gives, as in the single result. In `batch` mode, components varying by more than 3 km/s peak-to-peak between epochs are flagged as binarity/variability candidates (Katz et al. 2025) in a comment above the table. When some spectra did not get the usual number of chunks for the chunk error, a `# chunk error over N spectra:` line says how many got how many ([The chunk error and its limits](#the-chunk-error-and-its-limits)). Same columns either way, so both feed `wilson` and `orbit` directly, and `--star` selects one star out of a file that holds two. The figure is a single panel, `RV [km/s]` against `Phase` (or `BJD_TDB` without an ephemeris), titled with the frame the curve is in |
 | `<star>_mass_ratio.txt` / `.png` | `wilson` (and the GUI's **Wilson plot...**): slope, q, γ and the primary from the RV1-vs-RV2 line, the epochs excluded by hand in the GUI, the scatter before and after any repair, the swapped and not-testable epochs, and one row per epoch; the plot with the fitted line and γ, and the residuals about the line. Every epoch of the fit is one blue dot of the same size and colour in both panels — the only markers that differ are the ones that are not ordinary epochs: a repaired swap (open green square, with a dashed line back to where it sat), an epoch excluded by hand (grey cross), the before-repair residuals (grey crosses) and γ (black tri_down marker) |
-| `result_orbit.txt` / `.png` | `orbit` (and `batch --orbit`, the GUI's **Orbit...**): the report — the orbital elements and the derived minimum masses as posterior medians with their 16th/84th-percentile errors, any swapped and excluded epochs, the model error s1, s2, rho and the BIC of the error rules, the residuals and pulls with the error budget, the sampling settings and the basic Wilson plot's slope, γ, q, scatter and primary — and both components folded on the period with the model curves, the residuals of the fit underneath (total errors; measurement errors as thick bars inside; epochs left out near a conjunction open) |
+| `result_orbit.txt` / `.png` | `orbit` (and `batch --orbit`, the GUI's **Orbit...**). A single-lined orbit writes its own short report (the elements, f(m), a₁ sin i, the rms and χ²_r), its figure and `result_orbit_rv.txt`; see [A single-lined orbit: a first look](#a-single-lined-orbit-a-first-look). A double-lined orbit writes the report — the orbital elements and the derived minimum masses as posterior medians with their 16th/84th-percentile errors, any swapped and excluded epochs, the model error s1, s2, rho and the BIC of the error rules, the residuals and pulls with the error budget, the sampling settings and the basic Wilson plot's slope, γ, q, scatter and primary — and both components folded on the period with the model curves, the residuals of the fit underneath (total errors; measurement errors as thick bars inside; epochs left out near a conjunction open) |
 | `result_orbit_rv.txt` | Every epoch of the orbit — spectrum, BJD_TDB, phase, `used`, `swapped`, data set, and for each star RV, error as given, total error √(err² + s²) and O − C. The errors for an RV table or figure — see [The model error and the total RV error](#the-model-error-and-the-total-rv-error) |
 | `result_orbit_wilson.png` | The basic Wilson plot of the orbit's pairs: V₂ against V₁ (V₁ across) with the fitted line, the V₁ = V₂ diagonal and γ, and the residuals about the line per epoch; no swap repair of its own |
 | `result_orbit_corner.png` | The corner plot of the orbit posterior: one histogram per fitted parameter with the 16th, 50th and 84th percentiles dashed, every pair of parameters below with its 1σ, 2σ and 3σ contours — see [Reading the corner plot](#reading-the-corner-plot) |
 | `result_orbit_posterior.txt` | The posterior as plain columns, one row per parameter: `median err_minus err_plus prior_min prior_max` — see [The posterior table](#the-posterior-table); saved at 2 or 3 sigma, `err_minus` and `err_plus` are at that level |
-| files saved at 2 or 3 sigma | When **Save**'s **Errors at** or `--conf` is 2 or 3 sigma, every error of the saved files is at that level, as the error below and above the value: `result_*.txt` (`RV_err_minus[km/s]`, `RV_err_plus[km/s]`, and the error lines), `result_RV_curve.txt` (`RVk_err_minus`, `RVk_err_plus`, and its `# err` and `# bayes` blocks), the orbit report, `result_orbit_posterior.txt` (`err_minus`, `err_plus`) and `result_orbit_rv.txt` (`RVk_err`, `RVk_err_tot`). A line that starts with `# errors at` names the level; `wilson` and `orbit` refuse such a file. See [Errors at 2 or 3 sigma](#errors-at-2-or-3-sigma) |
+| files saved at 2 or 3 sigma | When **Save**'s **Errors at** or `--conf` is 2 or 3 sigma, every error of the saved files is at that level, as the error below and above the value: `result_*.txt` (`RV_err_minus[km/s]`, `RV_err_plus[km/s]`, and the error lines), `result_RV_curve.txt` (`RVk_err_minus`, `RVk_err_plus`), the orbit report, `result_orbit_posterior.txt` (`err_minus`, `err_plus`) and `result_orbit_rv.txt` (`RVk_err`, `RVk_err_tot`). A line that starts with `# errors at` names the level; `wilson` and `orbit` refuse such a file. See [Errors at 2 or 3 sigma](#errors-at-2-or-3-sigma) |
 | `result_BF_profiles.png` | `batch` mode and the GUI batch: all BF profiles stacked by orbital phase (one picture of the series; each epoch's own profile as numbers is its `result_BF_profile.txt`) |
 | `<spectrum name>/result_*.txt` / `.png` | GUI batch only: one subdirectory per kept epoch, holding that epoch's own result files under their usual names. Every single-spectrum run names its output `result_BF.txt` whatever it measured, so the subdirectory is what keeps ten epochs from overwriting each other |
-| `result_batch_report.txt` | GUI batch only: the whole run as one document, headed by the star it measured. Opens with an aligned one-line-per-epoch table (spectrum, BJD_TDB, phase, each component's RV with error, v_bary, continuum S/N, peak significance, kept/dropped/failed — the columns are explained under [Reading a batch](#reading-a-batch-the-overview-and-the-detail-window), not in the file), then the settings used including the normalization pass and the queue's wavelength-frame verdicts, every epoch's full report, the epochs dropped or failed and why, and the velocity table |
+| `result_batch_report.txt` | GUI batch only: the whole run as one document, headed by the star it measured. Opens with an aligned one-line-per-epoch table (spectrum, BJD_TDB, phase, each component's RV with error, v_bary, continuum S/N, peak significance, kept/dropped/failed — the columns are explained under [Reading a batch](#reading-a-batch-the-overview-and-the-detail-window), not in the file), then the settings used including the normalization pass and the queue's wavelength-frame verdicts — the folder of the spectra once, the template by its file name, and the wavelengths, as the range measured (the kept epochs' pixels inside Range and the template) and the Range box — every epoch's report (input files by name, the final errors on the RV lines, without the error breakdown), the epochs dropped or failed and why, and the velocity table |
 | `result_batch_overview.png` | GUI batch only: the results gallery as a single picture, every kept epoch's figure with its file name above it; the velocities, BJD and phase are read off the figures themselves |
 | `<name>_norm.txt` / `<name>_normalization.png` | GUI batch normalization pass: one normalized copy and one continuum-check figure per raw spectrum, written to the directory asked for before the run. Always a cubic B-spline continuum, knots every 20 nm. The raw frames are not modified |
 | `result_normalization.png` | `normalize` mode: the spectrum, the fitted continuum and the normalized result |
+| `<name>_norm.txt` | `normalize` and **Normalize raw...**: the normalized spectrum (wavelength [nm], normalized flux) with the raw file's header as `# KEY = value` cards (see [`normalize`](#normalize--continuum-normalization)) |
+| `air/<name>_air.txt` | Written once for every spectrum or template that is in vacuum wavelengths, in a folder `air` beside it: the spectrum in air (wavelength [nm, air], flux) with the file's header as `# KEY = value` cards, `VACUUM = F` and `VAC2AIR` (see [Air and vacuum wavelengths](#air-and-vacuum-wavelengths)) |
 | `rv_analysis.log` | **Every** run: the complete console output, with the command line, directory and package versions that produced it |
 
 ### The run log
@@ -4207,7 +4873,9 @@ line then reads `run stopped with an error` or `run failed` instead of
 
 | Symptom | What it means / what to do |
 |---|---|
-| *"this is a RAW … frame … an unextracted CCD exposure, not a spectrum"* | You downloaded a CCD exposure (`HARPS.*`/`FEROS.*.fits`). Run `fetch-adp` to get the reduced `ADP.*.fits` and analyze those |
+| *"this is a RAW … frame … a 2-D detector image, not an extracted spectrum"* | You downloaded a detector exposure (`HARPS.*`/`FEROS.*.fits`, `ONTT.*.fits.Z`). Run `fetch-adp` to get the reduced `ADP.*.fits` and analyze those, or reduce the frames with the instrument pipeline |
+| An RV about 83 km/s too high (or too low) | A spectrum and a template in different wavelength media: one in vacuum, the other in air. RVCalPy converts a file that says it is in vacuum; a file that says nothing is taken to be in air. Check the `Wavelength` line of **Header** for both files, and mark a vacuum file that does not say so with `# VACUUM = T` ([Air and vacuum wavelengths](#air-and-vacuum-wavelengths)) |
+| *"APEX raw data in MBFITS ... a sub-mm line spectrum"* | An APEX heterodyne file: radio data, not a stellar spectrum. **Header** reads it; measuring needs GILDAS/CLASS |
 | `WARNING: the header of this spectrum says its wavelength scale is already barycentric` | The run continues and v_bary is added. Decide from the evidence: `barycheck` prints it card by card, and a **BJD** among those cards proves nothing about the wavelengths. If the header is right, re-run with `--no-bary`; `--force-bary` only silences the warning — see [section 7](#7-barycentric-frame-what-the-headers-say-and-who-decides) |
 | RV error of 10²–10⁴ km/s, or `nan` | The component is undersampled or the multi-component split is degenerate. See [section 9](#9-bf-velocity-step-and-the-reliability-of-the-rv-errors); pass `--dv`, or trust the reported single-component fit |
 | Two BF peaks merge into one near conjunction | Physical, not a bug: at conjunction the components have the same RV. Use the single-component value of the warning, or drop that epoch |
@@ -4223,6 +4891,8 @@ line then reads `run stopped with an error` or `run failed` instead of
 | Ten RAW spectra to measure | Queue them in **Batch...** and tick **Normalize the queued spectra first**. It asks for a directory for the normalized copies, fits a cubic B-spline continuum to each, then measures those. There is nothing to configure; use **Normalize raw...** if you want to tune one spectrum by eye first |
 | A batch measured the blaze instead of the star | The spectra were raw. Every method here needs a continuum at 1.0 — re-run with the batch normalization ticked, or normalize them beforehand |
 | Ten spectra to measure with one template | Set the window up once, press **Batch...**, queue the files, and read every fit in the results overview — see [Batch](#batch-a-whole-series-in-one-run). For an unattended run over a long series use the command-line `batch` instead |
+| A warning "Already barycentric?" when you tick **Apply barycentric correction** | The header of the spectrum says its wavelengths are already barycentric (e.g. `SPECSYS = BARYCENT`). If the header is right, adding v_bary counts it twice: untick the box. The box stays as you set it, because a header can be wrong; `barycheck` shows the evidence card by card |
+| "A vsini for C1/C2/C3 is held in the rotational profile" | A vsini was typed for C1, C2 or C3 while **Fit profile** is Gaussian: choose Rotational (Gray) in **Method...**, or clear the C1/C2/C3 values (see [A vsini held for C1, C2 or C3](#a-vsini-held-for-c1-c2-or-c3)) |
 | A batch asks: "the queue mixes two wavelength frames" | Some queued files say their wavelengths are already barycentric and others say they are topocentric. The **Apply barycentric correction** tick is one switch, so it cannot suit both groups unless one claim is wrong — answer No and run them as two batches, or Yes if you know better than the headers; `barycheck` shows the per-file evidence |
 | A batch refuses to start: "a batch needs the automatic component search" | BF assumption mode starts every fit from RVs read off one epoch's curve, which drags a whole series towards that epoch's answer. Open **Method...** and switch to the automatic search |
 | Batch results all share one BJD or phase | Not possible from the GUI batch, which ignores the **Obs. time** box and reads each file's own header. If it happens on the command line, `--obstime` was given one value for the whole series — drop it, or use `--bjd` with one value per file |
