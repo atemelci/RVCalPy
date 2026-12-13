@@ -2,21 +2,23 @@ cff-version: 1.2.0
 message: "If you use RVCalPy in your research, please cite it using the metadata from this file."
 title: "RVCalPy: Easy Way of Radial Velocity Calculations"
 abstract: >-
-  RVCalPy is a single-file Python tool that measures the radial velocity of a
-  star by comparing an observed spectrum with a template. It implements a
-  weighted line-mask cross-correlation function (Baranne et al. 1996; Pepe et
-  al. 2002; Pino et al. 2018) and the Rucinski (1992, 2002) Broadening
-  Function solved via SVD, with rotational-profile fitting for close binaries,
-  a two-stage RV search, barycentric correction from observatory coordinates,
-  and built-in spectrograph and observatory registries.
+  RVCalPy is a single-file Python program that measures stellar radial
+  velocities from archival spectra with three methods: a weighted line-mask
+  or full-template cross-correlation and a chi-square template fit, the
+  two-dimensional correlation TODCOR, and the broadening function with
+  Bayesian velocities and errors. It reads the observation record (epoch,
+  exposure, coordinates, observatory, wavelength frame and medium) from the
+  file headers, computes BJD_TDB and the barycentric correction at
+  mid-exposure, and fits Wilson mass ratios and first-look orbits to a
+  series of velocities.
 type: software
 authors:
   - family-names: "Temelci"
-    given-names: "Anıl}"
+    given-names: "Anıl"
     orcid: "https://orcid.org/0009-0007-1416-9420"
-version: "1.0.0"
-date-released: "2026-07-22"
-license: GPL-3.0
+    affiliation: "Ankara University, Graduate School of Natural and Applied Sciences, Dept. of Astronomy and Space Sciences"
+version: "30"
+license: GPL-3.0-only
 repository-code: "https://github.com/atemelci/RVCalPy"
 url: "https://github.com/atemelci/RVCalPy"
 keywords:
@@ -24,15 +26,23 @@ keywords:
   - spectroscopy
   - broadening function
   - cross-correlation function
+  - TODCOR
   - binary stars
-  - close binaries
   - astronomy
   - Python
-# After archiving a release on Zenodo, paste the DOI it mints here (and in the
-# README badge) so this file resolves to the versioned record. Use the
-# "concept" DOI to always point at the latest version:
+# After a release is archived on Zenodo, add its DOI here, for example:
 # doi: "10.5281/zenodo.XXXXXXX"
+# and the release date:
+# date-released: "YYYY-MM-DD"
 references:
+  - type: software
+    title: "TODCOR"
+    authors:
+      - name: "Simchon"
+    repository-code: "https://github.com/Simchon/TODCOR"
+    commit: "72ad8fdad1e7a0b8b34265f7996d9c442e5eebc6"
+    license: MIT
+    notes: "TODCOR engine vendored unmodified inside rv_analysis.py."
   - type: software
     title: "saphires"
     authors:
