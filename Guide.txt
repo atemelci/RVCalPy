@@ -54,7 +54,7 @@ window, and the fine `--rv-step` grid is then laid around it. No
 starting guess is needed. The search is benchmarked on 16 UVES spectra
 of **high-velocity metal-poor stars from −409 to +510 km/s**, compared
 with the published velocities of the same spectra (Alazzawi et al.
-2026). Over the 919 km/s span the slope is 1.000183 ± 0.000484 and the
+2026). Over the 919 km/s span the slope is 1.000182 ± 0.000484 and the
 median |difference| is 0.483 km/s ([benchmark report](README.md#benchmark)).
 The BF window (`--vel-range`, default ±500 km/s) and the TODCOR window
 (`--max-rv`, default ±200 km/s) are fixed rather than searched. Widen
@@ -155,17 +155,24 @@ python rv_analysis.py ccf --spectrum examples/example_CCF_SOPHIE_norm.txt \
 Star                : TYC 3844-385-1
 CCF method          : weighted line mask, 3163 lines (Baranne 1996; Pepe 2002; Pino et al. 2018), hydrogen series excluded, spectrum cleaned (spikes, continuum)
 Continuum S/N       : ~405 per pixel
+Noise               : S/N ~58 per pixel (from the pixels where the template is flat, 48 %); one pixel shares its noise with ~6.0 px
+Template match      : the fit residuals are 6.2x the noise (another Teff or vsini, or a second star?)
 BJD = 2461123.405687
-RV = -35.7965 ± 0.0514 km/s  (no barycentric correction applied)
-RV error            : from the CCF width (Zucker 2003): C = 0.8559, N = 199789 px; profile-fit error 0.0067 km/s; chunks: 0.0514 km/s (K = 5 of 5, q = 1.15, tau = 0.0914 km/s; allowed 3-20); adopted 0.0514 km/s = max(formal, chunks)
+RV = -35.7965 ± 0.0511 km/s  (no barycentric correction applied)
+RV error            : from the pixel noise, through the CCF and its peak fit: 0.0045 x shared-noise factor 2.00 = 0.0090 km/s; width error (Zucker 2003) 0.0090, profile-fit error 0.0067 km/s; chunks: 0.0511 km/s (K = 5 of 5, q = 1.30, tau = 0.0846 km/s; allowed 3-20); adopted 0.0511 km/s = max(formal, chunks)
 v_bary = -7.8077 km/s (for information only, not applied)
+Bisector span       : Vt - Vb = +0.0271 km/s (top 10-40 %, bottom 60-90 % of the CCF depth)
+Chunk RVs           : slope +0.0810 +- 0.0786 km/s per 100 nm over 5 chunks (1.0 sigma)
 ```
 
-The error is the larger of the width error (0.0090 km/s here) and the
-chunk error (0.0514 km/s). At this S/N the chunks set it: their velocities
-scatter by tau = 0.09 km/s more than their noise allows, which the width
-error cannot see (see [Cleaning and the RV
-error](#cleaning-and-the-rv-error)).
+The error is the larger of the formal error (0.0090 km/s here) and the
+chunk error (0.0511 km/s). At this S/N the chunks set it: their velocities
+scatter by tau = 0.08 km/s more than their noise allows, which the formal
+error cannot see. The formal error is 0.0045 km/s for independent pixels;
+in this resampled spectrum one pixel shares its noise with about 6
+pixels, and the error is 2.00 times larger. The template does not fit
+the spectrum exactly (residuals 6.2 times the noise), and the chunk error
+holds that. See [Cleaning and the RV error](#cleaning-and-the-rv-error).
 
 Every run names the **star** at the top of its report (`Star : ...`). The
 result tables carry no star column — they hold the measured values only. The
@@ -628,8 +635,10 @@ carries that header as `# KEY = value` cards
 >   the three Ca II lines, and a chunk of the 24-nm window holds too few
 >   lines for a measurement (five chunks gave chunk errors of 28–50 km/s
 >   on TYC 1917-1311-1, against a CCF-width error of about 4.5 km/s). The
->   reported error is the formal error, and it is too small: see [The
->   chunk error and its limits](#the-chunk-error-and-its-limits).
+>   reported error is the formal error. It is right for the noise, but it
+>   does not include the template mismatch: see [The chunk error and its
+>   limits](#the-chunk-error-and-its-limits). Use the line mask or the
+>   chi-square fit; the full template is not stable on these spectra.
 > - **What `header` (and the **Header** window) shows.** Besides the
 >   cards: the data of the table (the columns, the wavelength grid, the flux
 >   range and its median, the median `flux_error` with the S/N per bin, the
@@ -1227,7 +1236,7 @@ Other GUI features:
   - **RV1** / **RV2** — the two stars' measured (uncorrected) velocities,
     filled from the last Run when it was a run of this same file (the
     line under the controls lists them), or for a `shifted` file its own
-    star's RV from the file header (`RVSHIFT`); type any velocity in
+    star's RV from the file header (`RVMEAS`); type any velocity in
     instead — from another run, a paper or an orbit's prediction — and
     press Enter. The spectrum is never moved: it is drawn as it is in the
     file. At every line centre of the range a dotted line marks where
@@ -1243,7 +1252,8 @@ Other GUI features:
     to be moved there to lie on them; switching between RV1 and RV2 shows
     which absorption belongs to which star. A `result_*_shifted_C<k>.fits`
     file is already in star k's rest frame — RVCalPy recognises it from
-    its header (`SPECSYS = SOURCE`, `COMPON`, `RVSHIFT`) and says so
+    its header (`SPECSYS = SOURCE`, `COMPON`, `RVMEAS`; a file without
+    `RVMEAS` holds the RV in `RVSHIFT`) and says so
     beside the buttons — so there star k's lines are at rest and the
     other star's at its velocity relative to star k, about RV2 − RV1; the
     dotted lines and the template follow that. The window opens on *RV1*
@@ -1683,7 +1693,15 @@ detail window moves the card, and the header keeps a running count.
 
     The table carries no legend of its own: the columns mean the same thing
     in every run, so they are written down here once instead of into every
-    file the program produces. After the table come the settings the run was
+    file the program produces. Under the table a **Series check** names
+    the problems of the series: two spectra at the same epoch (less than
+    1 s apart: one exposure twice), a continuum S/N below 7, and a
+    wavelength range shorter than 90 % of the median range of the series.
+    When it finds none, it says so. With the CCF, the heading also gives
+    the correlation of the bisector span with the RV (`RV-bisector`,
+    4 epochs or more; see [Line shape and
+    checks](#line-shape-and-checks-bisector-span-chunk-slope-noise-check)).
+    After the table come the settings the run was
     made with (including the normalization, when one ran), every epoch's
     full report in the order measured, the epochs dropped or failed with the
     reason, and the velocity table.
@@ -1911,7 +1929,9 @@ glance.
 | `--mask-depth` | Minimum template line depth for a mask entry |
 | `--keep-balmer` | Keep the hydrogen Balmer/Paschen lines in the mask and in the chi-square fit (default: excluded) |
 | `--no-clean` | Skip the spike rejection and continuum re-flattening done before the correlation (on by default) |
-| `--chunks N` | Number of wavelength chunks for the chunk error. Not given (or `auto`): 5, within the limits of the spectrum; none for Gaia RVS spectra. 0 = off (the width error only). N ≥ 3: N chunks, or fewer when the spectrum does not allow N ([The chunk error and its limits](#the-chunk-error-and-its-limits)) |
+| `--chunks N` | Number of wavelength chunks for the chunk error. Not given (or `auto`): 5, within the limits of the spectrum; none for Gaia RVS spectra. 0 = off (the formal error only). N ≥ 3: N chunks, or fewer when the spectrum does not allow N ([The chunk error and its limits](#the-chunk-error-and-its-limits)) |
+| `--formal-error {propagated,simple}` | The formal error. `propagated` (default): the error that the pixel noise gives, with the noise shared by neighbouring pixels. `simple`: the width error (line mask, full template) or the Δχ² = 1 error (chi-square fit), which take the pixels as independent ([Cleaning and the RV error](#cleaning-and-the-rv-error)). Also on `batch` |
+| `--noise-check N` | Test the formal error on this spectrum with N noise copies (default 0 = off; 20–50 is enough; [Line shape and checks](#line-shape-and-checks-bisector-span-chunk-slope-noise-check)) |
 
 #### Cleaning and the RV error
 
@@ -1932,12 +1952,86 @@ the MAD limits already lie outside 0–1.2, and the guard changes nothing.
 `todcor` keeps its own rule without the guard. `--no-clean` switches the
 cleaning off.
 
-**The RV error** is the larger of two errors, the **width error** and the
+**The RV error** is the larger of two errors, the **formal error** and the
 **chunk error**. The report gives both:
 
 ```
-RV error            : from the CCF width (Zucker 2003): C = 0.8559, N = 199789 px; profile-fit error 0.0067 km/s; chunks: 0.0514 km/s (K = 5 of 5, q = 1.15, tau = 0.0914 km/s; allowed 3-20); adopted 0.0514 km/s = max(formal, chunks)
+Continuum S/N       : ~405 per pixel
+Noise               : S/N ~58 per pixel (from the pixels where the template is flat, 48 %); one pixel shares its noise with ~6.0 px
+Template match      : the fit residuals are 6.2x the noise (another Teff or vsini, or a second star?)
+...
+RV error            : from the pixel noise, through the CCF and its peak fit: 0.0045 x shared-noise factor 2.00 = 0.0090 km/s; width error (Zucker 2003) 0.0090, profile-fit error 0.0067 km/s; chunks: 0.0511 km/s (K = 5 of 5, q = 1.30, tau = 0.0846 km/s; allowed 3-20); adopted 0.0511 km/s = max(formal, chunks)
 ```
+
+**The formal error** is the error that the noise of the spectrum gives.
+RVCalPy finds it in three steps.
+
+1. **The noise.** RVCalPy fits the template, moved to the measured RV, to
+   the spectrum, in pieces of 10 nm with a straight-line continuum. Where
+   the template is flat (within 1 % of its continuum), the residuals are
+   noise only, because there is no line to fit badly. Two cuts remove the
+   pixels that hold a line the template does not have (a cosmic ray, a
+   telluric line, a line of another star): 4 robust sigma on the pixel,
+   and 3 robust sigma on the residuals smoothed over one resolution
+   element. These "noise pixels" give the noise level of each piece, and
+   the correlation of the noise between a pixel and its neighbours, up to
+   two resolution elements away. A piece with fewer than 50 noise pixels
+   uses all its residuals. A zero-filled gap has no noise and is left out.
+2. **The propagation.** A small change of one pixel changes the CCF, so it
+   changes the fitted peak and the RV. RVCalPy calculates this change for
+   every pixel, through the CCF of the mode and the same peak fit that
+   gives the RV. The RV variance is the sum, over the pixels, of (change
+   × noise)², plus the terms of the neighbouring pixels that share their
+   noise (with Bartlett weights, Newey & West 1987, Econometrica 55, 703).
+3. **The shared-noise factor** is the error with the shared noise divided
+   by the error with independent pixels. In a spectrum resampled finer
+   than its detector pixels (s1d products, Gaia RVS, any interpolated
+   spectrum) neighbouring pixels share their noise, and the factor is
+   above 1: 2.0–2.3 in the SOPHIE example, 1.7–1.9 in the HARPS example
+   (by mode).
+
+The method is the same in every mode; the CCF and the peak fit differ:
+
+- **line mask:** the mask CCF and the Gaussian-on-a-line fit of its peak;
+- **full template:** the template CCF and its two-Gaussian peak fit;
+- **chi-square fit:** the χ² curve. The error is the noise part of the
+  slope of χ²(v) divided by the curvature of χ²(v) at the minimum. A pixel
+  near the 5σ clip limit can be moved across it by the noise, and that
+  changes the fit: these pixels add a term (the report gives it when it
+  is more than 10 % of the noise term);
+- **FFT:** the width error (below).
+
+The **Noise** line gives the S/N of the noise pixels, the percentage of
+the pixels that are noise pixels, and k_eff: the number of pixels that
+share the noise of one pixel (1 for independent pixels). The **Continuum
+S/N** line above it uses the second differences of the continuum
+pixels. In a smooth, resampled spectrum the second differences remove
+most of the noise, and that S/N is then too high (SOPHIE example: ~405
+against ~58). The formal error uses the noise pixels.
+
+The **Template match** line is given when the residuals of all the pixels
+are 1.5 times the noise or more. Then the template does not fit the
+spectrum well: another Teff, log g or vsini, or the lines of a second
+star. A template mismatch is not noise, and the formal error does not
+include it. The chunk error includes it.
+
+**Tests of the formal error.** Synthetic spectra, 100 noise copies per
+case: single stars and SB2s, S/N 20–200, the template matched and
+mismatched, resampled (correlated) noise. The scatter of the RVs divided
+by the formal error is 0.87–1.26 for the single stars in all three modes
+(the width error and the Δχ² = 1 error: 0.26–1.78). The noise check on
+real spectra (below) gives: line mask 0.98 ± 0.16 (SOPHIE example),
+0.91 ± 0.12 (HARPS example), 1.13 ± 0.15 (a Gaia RVS transit); full
+template 0.88 ± 0.12 (SOPHIE example), 1.00 ± 0.11 (HD 105637, HARPS;
+the width error there is 1.8 times the scatter), 0.98 ± 0.13 (HD 105637,
+Neo-Narval), 1.14 ± 0.15 (HD 105637, FEROS). For the chi-square fit, see
+[The chi-square template fit](#the-chi-square-template-fit). One case
+fails: the full template on a Gaia RVS spectrum (see the Gaia RVS note
+below).
+
+`--formal-error simple` gives the formal error that takes the pixels as
+independent: the width error in the line-mask and full-template modes,
+the Δχ² = 1 error in the chi-square mode. The RVs do not change.
 
 The **width error** is the one-dimensional maximum-likelihood error of
 Zucker (2003, MNRAS 342, 1291):
@@ -1950,17 +2044,15 @@ sigma_v^2 = -[ N * C''(v) / C(v) * C(v)^2 / (1 - C(v)^2) ]^-1
 where C(v) is the correlation coefficient of the spectrum with the template
 shifted to v, N the number of spectrum pixels, and A and sigma the
 amplitude and width of a Gaussian fitted to C(v) at the measured velocity
-(so C'' = −A/sigma²). The width error therefore grows when the S/N falls
-(C drops) and when the lines are broad (sigma grows). N counts the pixels
-of the file: in a spectrum resampled finer than its detector pixels (s1d
-products) neighbouring pixels share their noise, and the width error is
-then too small by the square root of the oversampling. C(v) is always
-computed with the full template, so the line-mask and FFT velocities get
-the error of the same template match.
+(so C'' = −A/sigma²). It takes the noise from C: a template mismatch also
+lowers C, so the width error grows with the mismatch. It takes the N
+pixels as independent: in a resampled spectrum it is too small by about
+the square root of the oversampling. The report gives it beside the
+formal error.
 
 The **chunk error** measures the RV again in K equal wavelength chunks of
 the overlap of spectrum and template (`--chunks`, five by default) and
-combines the K velocities with a random-effects model. The width error
+combines the K velocities with a random-effects model. The formal error
 sees only the noise; the chunk error also sees the template mismatch, so
 at high S/N it is usually the larger one. How it works, how many chunks a
 spectrum allows and how to change the number: [The chunk error and its
@@ -1973,9 +2065,66 @@ is the formal error only when C(v) has no positive peak.
 
 The adopted error goes into the error columns of `result_CCF.txt` and
 `result_RV_curve.txt`, and the `RV error` line into `result_CCF.txt` as a
-`#` comment. On HD 105637 (12 Neo-Narval spectra, S/N ≈ 10, 560–627 nm), a
-circular orbit fitted with the width errors gives χ²_red = 3.2; with the
-profile-fit errors it gives 41.
+`#` comment. The profile-fit error is far too small as an RV error: on
+HD 105637 (12 Neo-Narval spectra, S/N ≈ 10, 560–627 nm), a circular orbit
+fitted with the profile-fit errors gives χ²_red = 41.
+
+#### Line shape and checks: bisector span, chunk slope, noise check
+
+These report lines change no RV and no error.
+
+**Bisector span** (line mask, full template, FFT):
+
+```
+Bisector span       : Vt - Vb = +0.0271 km/s (top 10-40 %, bottom 60-90 % of the CCF depth)
+```
+
+The bisector is the middle of the CCF profile at each depth. Vt is the
+mean bisector velocity near the continuum (10–40 % of the depth of the
+profile), Vb near the core (60–90 %). The span Vt − Vb measures the
+asymmetry of the lines (Queloz et al. 2001, A&A 379, 279). The zones are
+RVCalPy's choice. One span says little; the series says more. In a batch,
+RVCalPy gives the correlation of the span with the RV:
+
+```
+RV-bisector    : r = +0.76 (p = 0.14, 5 epochs), slope +0.0203 km/s per km/s; ...
+```
+
+r is the Pearson correlation and p its probability for no correlation.
+Orbital motion moves the lines without a change of shape, and gives no
+correlation. A clear correlation (small p) shows a line shape that
+changes with the RV: spots, or the lines of another star blended with the
+measured star (expected for an SB2 measured with one template). The line
+is in `result_batch_report.txt` and at the end of a command-line batch,
+for 4 epochs or more.
+
+**Chunk RV slope** (with the chunk error, 4 chunks or more):
+
+```
+Chunk RVs           : slope +0.0810 +- 0.0786 km/s per 100 nm over 5 chunks (1.0 sigma)
+```
+
+A straight line through the chunk RVs against wavelength, with the
+weights of the chunk error. A slope of 3 sigma or more shows an RV that
+changes with wavelength: a template of the wrong temperature, a
+wavelength-calibration error, or a companion of another colour (its
+share of the light changes with wavelength).
+
+**Noise check** (`ccf --noise-check N`):
+
+```
+Noise check         : 20 copies with the measured noise: RV scatter 0.0088 km/s = 0.98 +- 0.16 x the formal error; mean shift -0.0000 km/s
+```
+
+RVCalPy makes N copies of the spectrum, adds new noise of the measured
+level and correlation to each copy, and measures each copy as it measured
+the spectrum (the same mode and RV window, no chunks). All copies have
+the noise of the spectrum, so only the added noise moves their RVs: their
+scatter is the RV error that one noise sample gives. A ratio near 1
+(within its error, about 1/√(2N)) means that the formal error is right
+for this spectrum. The check tests the propagation, not the noise level:
+it uses the noise that the formal error uses. It takes N measurements
+more; 20–50 copies are enough.
 
 #### The chunk error and its limits
 
@@ -2045,8 +2194,8 @@ velocities.
 and, when it is less, the number you asked for:
 
 ```
-chunks: 0.0514 km/s (K = 5 of 5, q = 1.15, tau = 0.0914 km/s; allowed 3-20); adopted 0.0514 km/s = max(formal, chunks)
-chunks: 0.0336 km/s (K = 20 of 20, q = 1.03, tau = 0.1376 km/s; allowed 3-20, 40 asked); adopted 0.0336 km/s = max(formal, chunks)
+chunks: 0.0511 km/s (K = 5 of 5, q = 1.30, tau = 0.0846 km/s; allowed 3-20); adopted 0.0511 km/s = max(formal, chunks)
+chunks: 0.0333 km/s (K = 20 of 20, q = 1.13, tau = 0.1280 km/s; allowed 3-20, 40 asked); adopted 0.0333 km/s = max(formal, chunks)
 chunks: off (automatic for Gaia RVS spectra)
 chunks: none (this spectrum allows fewer than 3 chunks: each chunk needs >= 4 nm and >= 20 template lines; 36 lines over 23.9 nm)
 chunks: off (chunks = 0)
@@ -2096,7 +2245,7 @@ two cases. It is a choice, not a measured best value.
 - **More chunks** (up to the maximum) give a better estimate of the
   scatter and a smaller t factor. But a narrower chunk holds fewer lines,
   and its velocity scatters more. So the error changes with the number:
-  on the SOPHIE example it is 0.0514 km/s with 5 chunks and 0.0336 km/s
+  on the SOPHIE example it is 0.0511 km/s with 5 chunks and 0.0333 km/s
   with 20. Use one number for all spectra of a series, and compare errors
   only between runs with the same number.
 - **Fewer chunks** (3 or 4) for a short range or a spectrum with few
@@ -2108,13 +2257,18 @@ a Gaia RVS spectrum from its header (`TELESCOP` or `INSTRUME` Gaia; a
 normalized copy keeps this) or from `--spectrograph Gaia-RVS`. You can
 ask for chunks with `--chunks N`, but with the template of a cool star
 the line rule refuses them (36 lines in 24 nm). The error is then the
-formal error, and on these spectra it is too small: the scatter of the
-velocities is 1.6–2.8 times the median formal error (CCF modes, against
-Gaia's own RVs for TYC 1917-1311-1 and against a first-look orbit for
-HD 105637; for the chi-square fit see the next section). The orbit step
-allows for errors that are too small: the single-lined orbit scales them
-by √χ²_red, and the SB2 orbit adds a model error. Read a single Gaia RVS
-error with care.
+formal error. The noise check of a TYC 1917-1311-1 transit gives scatter
+/ formal error 0.89 ± 0.12 for the chi-square fit and 1.13 ± 0.15 for
+the line mask: the formal error is right for the noise. It does not
+include the template mismatch, which only the chunk error measures. Do
+not use the full template on Gaia RVS spectra: its noise copies scatter
+by 12 km/s (3.6 times its formal error), and their mean is 10 km/s from
+the measured velocity. The velocities scatter about Gaia's own RVs by
+2.8 km/s (chi-square fit) and 3.9 km/s (line mask); Gaia measured the
+same spectra with another method, so this scatter is the difference of
+the two methods, not a test of the error. The orbit step allows for
+errors that are too small: the single-lined orbit scales them by
+√χ²_red, and the SB2 orbit adds a model error.
 
 #### The chi-square template fit
 
@@ -2130,8 +2284,7 @@ A&A 609, A12):
 3. χ²(v) is the sum of the squared residuals of all pieces. Each piece is
    weighted by its own residual scatter.
 4. The RV is the minimum of χ²(v): a parabola through the points around
-   the minimum gives it. The error is the width of that parabola at
-   Δχ² = 1.
+   the minimum gives it.
 5. Pixels more than 5 standard deviations from the best model (cosmic
    rays left over, telluric or emission lines the template does not have)
    are left out, and steps 1–4 are done again.
@@ -2139,8 +2292,32 @@ A&A 609, A12):
 The search for the minimum is the same two-stage search as the CCF. The
 spectrum is cleaned first, and the hydrogen lines are left out unless
 `--keep-balmer`, as for the line mask. The RV error is the larger of the
-χ² error and the chunk error, as in the other modes. The report gives
-both, and the **residual rms** of the best fit (in continuum units).
+formal error and the chunk error, as in the other modes ([Cleaning and
+the RV error](#cleaning-and-the-rv-error)). The report gives both, the
+Δχ² = 1 error, and the **residual rms** of the best fit (in continuum
+units).
+
+**The clipped pixels follow the noise.** Step 5 chooses the pixels at the
+velocity of the first fit, and that velocity has its own noise. So the
+formal error is the larger of two errors: the error with the clipped
+pixels held fixed, and the error with no pixel clipped. When the second
+is 3 times the first or more, the report gives a warning: the fit is not
+stable, because the template does not fit the spectrum (a composite
+spectrum or a poor template). The noise check (`--noise-check`) shows
+the size of the problem:
+
+- SOPHIE example: scatter / formal error 0.85 ± 0.11; HARPS example
+  1.05 ± 0.14; a Gaia RVS transit of TYC 1917-1311-1 0.89 ± 0.12 (no
+  warning);
+- HD 105637 (a triple star), HARPS and Neo-Narval: 0.93 ± 0.12 with the
+  warning. The larger error (no pixel clipped) is right here; the error
+  with the clipped pixels held fixed is about 6 times too small;
+- HD 105637, FEROS (residuals 3.1 times the noise): 1.69 ± 0.22 with the
+  warning, and the velocity is 10 km/s from the line-mask and
+  full-template velocities.
+
+Thus, after this warning, do not use the χ² velocity: use the line mask
+or the full template.
 
 **The template is fixed.** The fit finds only the velocity and the
 continuum. It does not fit Teff, log g, [Fe/H] or vsini: you choose them,
@@ -2161,11 +2338,11 @@ template that matches the spectrum. Tests:
   modes at S/N 20 and 100. With the template 12 km/s too sharp in vsini,
   the scatter is 1.5 times larger than the CCF's and the error is too
   large (safe side).
-- SOPHIE example: −35.7675 ± 0.0163 km/s (line mask −35.7965 ± 0.0514).
+- SOPHIE example: −35.7675 ± 0.0178 km/s (line mask −35.7965 ± 0.0511).
 - The 16 UVES spectra of the [CCF benchmark](README.md#benchmark), same
-  settings as the benchmark run: slope 1.000161 ± 0.000480 and median
+  settings as the benchmark run: slope 1.000153 ± 0.000480 and median
   |difference| 0.493 km/s against the published velocities (full-template
-  CCF: 1.000183 ± 0.000484 and 0.483 km/s); mean difference +0.05 km/s
+  CCF: 1.000182 ± 0.000484 and 0.483 km/s); mean difference +0.05 km/s
   (full template +0.17 km/s).
 - Gaia DR4 epoch spectra of TYC 1917-1311-1 (26 transits, R = 11 500):
   rms 2.7 km/s against Gaia's own epoch RVs (line mask 3.9 km/s, full
@@ -2181,10 +2358,10 @@ template that matches the spectrum. Tests:
   full-template CCF. Use `bf` or `todcor` for an SB2.
 - **Gaia RVS epoch spectra: the error.** There is no chunk error on these
   spectra (see [The chunk error and its
-  limits](#the-chunk-error-and-its-limits)), so the error is the χ² error.
-  It is too small: the scatter against Gaia's own RVs (TYC 1917-1311-1,
-  2.7 km/s rms) is about 1.6 times it. The velocities are good (above);
-  read their error with care.
+  limits](#the-chunk-error-and-its-limits)), so the error is the formal
+  error alone. It is right for the noise (noise check 0.89 ± 0.12 on a
+  TYC 1917-1311-1 transit) but it does not include the template
+  mismatch. The velocities are good (above).
 
 ### `todcor` — two-dimensional correlation (blended SB2s)
 
@@ -2587,6 +2764,15 @@ curve gets a last `helio_to_bary[km/s]` column.
 `result_RV_curve.txt` begins with the spectrum, then BJD, phase and the
 velocities; it has no star column. Keep one star per curve: a queue that
 holds two targets is not split for you.
+
+At the end of the run the screen gives a **Series check** (the same as in
+the GUI's batch report: spectra at the same epoch, S/N below 7, short
+wavelength ranges), and with `--method ccf` the correlation of the
+bisector span with the RV (`RV-bisector`, 4 epochs or more). Each epoch
+of a CCF batch also prints its bisector span and chunk RV slope
+([Line shape and
+checks](#line-shape-and-checks-bisector-span-chunk-slope-noise-check)).
+`--formal-error simple` works here as in `ccf`.
 
 **This command or the GUI's Batch...?** They run the same measurement on the
 same files and the `result_RV_curve.txt` they write has the same columns, so
@@ -3613,7 +3799,16 @@ solution:
   posterior, no model error and no swap check;
 - the report gives P, T0, e, ω, K1, γ, the mass function f(m) and
   a₁ sin i, the rms and χ²_r. The errors of f(m) and a₁ sin i treat P, K1
-  and e as independent.
+  and e as independent;
+- for a searched period, a `period check` line tells how sure the search
+  is. The **false-alarm probability** (Baluev 2008, MNRAS 385, 1279) is
+  the probability that noise alone gives a sine peak this high anywhere
+  in the searched periods: small is good. A sine is a poor model of an
+  eccentric orbit, so there it is too high (the safe side). The **string
+  length** (Dworetsky 1983, MNRAS 203, 917) is the length of the line
+  through the RVs folded on the period, against the median length for
+  random orders of the same RVs: a true period gives a much shorter line.
+  It needs no model. With few epochs neither test is strong.
 
 Options of the double-lined orbit that do not apply (the posterior, the
 model error, the third star, a separate γ, the epochs near a conjunction)
@@ -4578,7 +4773,7 @@ the Bayesian errors stayed calibrated or conservative (pull rms
 0.95/0.63). On the benchmark binaries (the same HARPS and FEROS spectra
 as the [benchmark report](README.md#benchmark)) the Bayesian velocities
 scatter 14–61 % less about their own orbit — LL Aqr 0.025/0.044 km/s, AK
-For 0.096/0.140 km/s — and agree 2–3 times better with the published
+For 0.095/0.140 km/s — and agree 2–3 times better with the published
 velocities of the same spectra.
 
 **What the per-epoch error cannot contain.** It is the measurement error
@@ -4656,8 +4851,8 @@ How each error is found at 2σ or 3σ:
   Student's t with K − 1 degrees of freedom, as for its 1σ value. With 5
   chunks the error is **2.51 ×** the 1σ error at 2σ and **5.80 ×** at
   3σ, not 2 × and 3 ×, because five chunks know their own scatter only
-  roughly. The CCF example of section 2 at 3σ: ± 0.298 km/s (1σ:
-  ± 0.0514).
+  roughly. The CCF example of section 2 at 3σ: ± 0.296 km/s (1σ:
+  ± 0.0511).
 - **Any other error** (the BF profile fit, a formal CCF or TODCOR error,
   TODCOR's α, the orbit's RV table, least-squares or Laplace errors, the
   Wilson line): the 1σ error × 2 or × 3.
@@ -4798,13 +4993,13 @@ A spectrum converted from vacuum also gets its `Wavelengths : ...` line.
 | File | Content |
 |---|---|
 | `result_BF.txt` | **The essentials only**: the spectrum, the template, BJD_TDB, the phase, v_bary and whether it was added; then one line that says what the RV and its error are, and the table — `component RV[km/s] RV_err[km/s]` (with the correction applied: `RV_bary`, `RV_bary_err`; v_bary is the line above); with a vsini held for C1/C2/C3, a `# vsini` line names the held values; then the labels in one line, and a `WARNING:` line only when there is something to warn about (low S/N, a blended or degenerate fit, labels set again from the Bayesian result, a short chain, v_bary added against the header, an epoch with no time of day). A heliocentric spectrum (PolarBase) run with `--no-bary` gets a `helio -> bary term` line. Long lines are wrapped at 78 characters; `numpy.loadtxt` reads the table directly. The profile fit, the noise model, the sampler and the line check are in the report on the screen and the run log; `amp`, the widths and the light ratios are in the report and the figure |
-| `result_CCF.txt` | The RV with its final error (with the correction applied the corrected RV and `bary_corr`, the v_bary added) and the continuum S/N; how the error was found — the width error (C, N), the profile-fit error and the chunk error — is in the report on the screen and the run log. A heliocentric spectrum run with `--no-bary` gets a last `helio_to_bary[km/s]` column holding the term already added to `RV`; `result_TODCOR.txt` and `result_RV_curve.txt` get the same column. Low-S/N and low-significance results carry explicit warnings (low S/N is the dominant source of spurious RVs — Katz et al. 2025) |
+| `result_CCF.txt` | The RV with its final error (with the correction applied the corrected RV and `bary_corr`, the v_bary added) and the continuum S/N; how the error was found — the formal error with its shared-noise factor, the width error, the profile-fit error and the chunk error — is in the report on the screen and the run log, with the Noise, Template match, bisector-span and chunk-slope lines. A heliocentric spectrum run with `--no-bary` gets a last `helio_to_bary[km/s]` column holding the term already added to `RV`; `result_TODCOR.txt` and `result_RV_curve.txt` get the same column. Low-S/N and low-significance results carry explicit warnings (low S/N is the dominant source of spurious RVs — Katz et al. 2025) |
 | `result_BF_trace.png` / `<spectrum>_BF_trace.png` | With `--bf-trace`: the trace plot of the Bayesian step (log-probability and every RV, all walkers from step 0, the burn-in dashed and the discarded part shaded); 200 dpi |
 | `result_CCF.png` / `result_BF.png` | Fit figure, with the numbers of the result file: CCF, the Gaussian with the RV and its error as in `result_CCF.txt` (the larger of the width and chunk errors); BF, one dashed profile per component with `amp` and RV in the legend |
 | `result_CCF_linecheck.png` / `result_BF_linecheck.png` / `result_TODCOR_linecheck.png` | Model reliability check: observed spectrum against the template broadened and shifted to the measured RV, around lines chosen **for this star** from a list of ~95 hydrogen, hot-star (He I/II, Si II–IV, Mg II, C II, N II, O II, Al III, Fe III, Ne I) and cool-star (Ca II H & K, Fe I/II, Ca I, Mg I, Ti II, Sr II, Ba II, and past 700 nm the Ca II infrared triplet 8498/8542/8662) lines. A line is checked only when the model itself shows it: its minimum lies on the catalogue wavelength, it is at least 2 % deep, and at least half as deep as the deepest feature in its window. The strongest **4 per 50-nm band over 400–600 nm** and 2 per band elsewhere are kept, only inside the analysed range, and never two whose windows overlap (Balmer ±30 Å, He ±10–12 Å, metals ±6 Å). Na I D is excluded, since interstellar absorption is in no stellar model. With more than 4 lines the figure has two columns. **Strong-line fallback**: when the metal lines of the window are poor — fewer than 2, or their median r below 0.5 — the check adds the first two of **Ca II H & K → Mg I b triplet → Hβ → Hα** that can be checked, so **Hα is the last option**. They are looked for in the **whole spectrum**, mostly outside the RV window, so they test the same model where the RV was not measured. A line counts as available only where the data fill its panel, the template covers it and the observed pixel-to-pixel S/N is at least 3 (a noise-only panel judges the noise, not the solution). Observed and model are both normalized locally, by a straight line through each panel's upper envelope, so a raw spectrum and the never-reached continuum around Ca II H & K are compared fairly. These panels are titled "(fallback)" and their rows in `result_*.txt` carry the same name. On Neo-Narval epochs measured in 634–653 nm the result is often Hα alone: Ca II H & K are not in the 5215 K template (it starts at 450 nm), Hβ falls in orders the pipeline could not normalize, and the Mg b orders sit at S/N ≈ 2. **CCF:** the CCF measures no line-broadening kernel (its peak width also contains the template's own lines, and for hot stars it is far from Gaussian), so the Gaussian kernel is fitted to the non-hydrogen windows with a free continuum level and depth scale per window. RV and template stay fixed, and the depth ratios printed are those of the unscaled model. **Reading it:** a good RV with a matching template gives r ≈ 1 and depth O/M ≈ 1. A line at the right place but with the wrong strength (He I deeper and metal lines weaker than the model, say) means the template has the wrong temperature, not the wrong RV |
 | `result_TODCOR.txt` / `.png` | `todcor` mode: both velocities with their final errors, one row per component — with the correction applied as `RV_bary`, `RV_bary_err` and `bary_corr` (the v_bary added), like `result_CCF.txt` / `result_BF.txt`; with `--no-bary` as `RV`, `RV_err` and a `# v_bary` comment line — the fitted α and which component is brighter, the peak correlation, and whether the exact or regular normalization ran. The figure has three panels: the **2-D surface** with its maximum marked, the **cut at v2** and the **cut at v1**, with **v1 in royal blue, v2 in maroon** (see [Reading the TODCOR figure](#reading-the-todcor-figure)) |
 | `result_CCF_profile.txt` / `result_BF_profile.txt` / `result_TODCOR_profile.txt` | The measured profile as plain whitespace-separated columns, for plotting it outside the program — one row per velocity sample. Columns: `RV[km/s]`, the velocity axis in the frame of the **reported** RVs (v_bary added when the correction is applied, the helio→barycentric term for a heliocentric spectrum, otherwise equal to `RV_raw`), so the peak sits at the RV in `result_*.txt`; `RV_raw[km/s]`, the measured frame (the figure is drawn on `RV` — corrected when the correction is applied); then **CCF**: `CCF` (the combined correlation) and `fit` (the fitted Gaussian on its baseline), or with `--ccf-mode chi2` `dchi2` (Δχ², zero at the minimum) and `parabola` (the parabola at the minimum, empty elsewhere); **BF**: `BF` (the smoothed broadening function) and `fit` (the sum of the fitted component profiles); **TODCOR**: `corr_v1` (the 2-D correlation along v₁ at the fitted v₂) and `corr_v2` (along v₂ at the fitted v₁) — the two cuts through the peak — then `ccf_1d` (the 1-D CCF against template 1, not drawn in the figure) and `ccf_fit` (its two-Gaussian fit; neither is drawn — the figure shows `corr_v1` and `corr_v2`, the two cuts), on one axis. The header line names the columns; plot e.g. column 1 against column 3 (`gnuplot: plot "result_BF_profile.txt" u 1:3`, or `numpy.loadtxt(...)` and columns 0 and 2). Written by Save when ticked, by each kept epoch of **Save all kept...**, and always by `ccf`/`bf`/`todcor` on the command line |
-| `result_CCF_shifted.fits` / `result_BF_shifted_C<k>.fits` / `result_TODCOR_shifted_C<k>.fits` | The analysed spectrum moved to the star's rest frame, one file per component (no `_C<k>` when there is one). Every order of the input file is shifted by λ_rest = λ / (1 + RV_raw/c). The shift is the **measured** velocity `RV_raw`, the shift actually present in the file's wavelengths; the barycentric correction moves no pixel, so it is not part of the shift. **Primary HDU:** 1-D flux on a uniform linear grid in Å (`CRVAL1`/`CDELT1`/`CRPIX1`, `CTYPE1 = AWAV`: air wavelength, step = the finest input pixels; overlapping orders averaged), for IRAF `splot`, iSpec or any 1-D FITS viewer. **`SPECTRUM` extension:** binary table `WAVE` [Å], `FLUX`, `ORDER` with the shifted pixels exactly, no resampling; `read_spectrum` reads this table, so a re-run uses the exact pixels. Header cards: `OBJECT`, `DATE-OBS`, `EXPTIME`, `RA`, `DEC`, `INSTRUME` (when known), `RVSHIFT` [km/s], `COMPON`, `METHOD`, `ORIGFILE`, `WAVELMIN`/`WAVELMAX` [nm] (the range measured), `T0`/`PERIOD` (with an ephemeris), and `SPECSYS = SOURCE`, which the header check reads as "already corrected", so applying a barycentric correction to the file draws the double-correction warning. Written by Save when ticked, by each epoch of the GUI batch's **Save all kept...**, and by `ccf`/`bf`/`todcor` on the command line |
+| `result_CCF_shifted.fits` / `result_BF_shifted_C<k>.fits` / `result_TODCOR_shifted_C<k>.fits` | The analysed spectrum moved to the star's rest frame, one file per component (no `_C<k>` when there is one). Every order of the input file is shifted by λ_rest = λ / (1 + RV_raw/c). The shift is the **measured** velocity `RV_raw`, the shift actually present in the file's wavelengths; the barycentric correction moves no pixel, so it is not part of the shift. **Primary HDU:** 1-D flux on a uniform linear grid in Å (`CRVAL1`/`CDELT1`/`CRPIX1`, `CTYPE1 = AWAV`: air wavelength, step = the finest input pixels; overlapping orders averaged), for IRAF `splot`, iSpec or any 1-D FITS viewer. **`SPECTRUM` extension:** binary table `WAVE` [Å], `FLUX`, `ORDER` with the shifted pixels exactly, no resampling; `read_spectrum` reads this table, so a re-run uses the exact pixels. Header cards: `OBJECT`, `DATE-OBS`, `EXPTIME`, `RA`, `DEC`, `INSTRUME` (when known), the RV cards in the form that Spectropython's `rv_tools` writes — `RVMEAS` (the measured RV removed) [km/s], `RVERR` (its 1σ error), `RVSHIFT` (the shift applied, + = to the red, so −`RVMEAS`), `RVSHTOT` (the sum of all shifts applied, the file's own `RVSHTOT` included), `RVMETH` (e.g. `CCF mask`, `BF`) and a `HISTORY` line — then `COMPON`, `METHOD`, `ORIGFILE`, `WAVELMIN`/`WAVELMAX` [nm] (the range measured), `T0`/`PERIOD` (with an ephemeris), and `SPECSYS = SOURCE`, which the header check reads as "already corrected", so applying a barycentric correction to the file draws the double-correction warning. Written by Save when ticked, by each epoch of the GUI batch's **Save all kept...**, and by `ccf`/`bf`/`todcor` on the command line |
 | `result_TODCOR_selfcal.txt` | `todcor --simulate`: recovered velocities, bias, α and the `swap` column at each tested separation |
 | `result_RV_curve.txt` / `.png` | `batch` mode, and the GUI batch's **Save all kept...**: spectrum, BJD, phase and per-component RVs with their final errors for the whole series (with the correction applied `RVk_bary`, `RVk_bary_err` and `bary_corr`), the template by its file name and the `# wavelength range:` measured. Without the barycentric correction, the RV of a heliocentric spectrum (LAMOST, PolarBase) includes the small helio→barycentric term, which a last `helio_to_bary[km/s]` column gives, as in the single result. In `batch` mode, components varying by more than 3 km/s peak-to-peak between epochs are flagged as binarity/variability candidates (Katz et al. 2025) in a comment above the table. When some spectra did not get the usual number of chunks for the chunk error, a `# chunk error over N spectra:` line says how many got how many ([The chunk error and its limits](#the-chunk-error-and-its-limits)). Same columns either way, so both feed `wilson` and `orbit` directly, and `--star` selects one star out of a file that holds two. The figure is a single panel, `RV [km/s]` against `Phase` (or `BJD_TDB` without an ephemeris), titled with the frame the curve is in |
 | `<star>_mass_ratio.txt` / `.png` | `wilson` (and the GUI's **Wilson plot...**): slope, q, γ and the primary from the RV1-vs-RV2 line, the epochs excluded by hand in the GUI, the scatter before and after any repair, the swapped and not-testable epochs, and one row per epoch; the plot with the fitted line and γ, and the residuals about the line. Every epoch of the fit is one blue dot of the same size and colour in both panels — the only markers that differ are the ones that are not ordinary epochs: a repaired swap (open green square, with a dashed line back to where it sat), an epoch excluded by hand (grey cross), the before-repair residuals (grey crosses) and γ (black tri_down marker) |
