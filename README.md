@@ -1,4 +1,4 @@
-# RVCalPy — Easy Way of Radial Velocity Calculation
+# RVCalPy — An Easy Way to Measure Radial Velocities
 
 RVCalPy is a single-file Python tool, [`rv_analysis.py`](rv_analysis.py), that
 measures the radial velocity (RV) of a star by comparing an observed spectrum
