@@ -17,7 +17,16 @@ authors:
     given-names: "Anıl"
     orcid: "https://orcid.org/0009-0007-1416-9420"
     affiliation: "Ankara University, Graduate School of Natural and Applied Sciences, Dept. of Astronomy and Space Sciences"
-version: "30"
+version: "1.0.0"
+date-released: "2026-12-14"
+doi: "10.5281/zenodo.25190349"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25190349"
+    description: "This release, v1.0.0"
+  - type: doi
+    value: "10.5281/zenodo.25190348"
+    description: "All versions of RVCalPy (always resolves to the latest release)"
 license: GPL-3.0-only
 repository-code: "https://github.com/atemelci/RVCalPy"
 url: "https://github.com/atemelci/RVCalPy"
@@ -30,10 +39,6 @@ keywords:
   - binary stars
   - astronomy
   - Python
-# After a release is archived on Zenodo, add its DOI here, for example:
-# doi: "10.5281/zenodo.XXXXXXX"
-# and the release date:
-# date-released: "YYYY-MM-DD"
 references:
   - type: software
     title: "TODCOR"
