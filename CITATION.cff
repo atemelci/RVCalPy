@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If RVCalPy contributes to a scientific publication, please cite the accompanying RVCalPy paper once it is publicly available. Until then, cite the GitHub repository using this interim metadata and record the Git commit used."
-title: "RVCalPy: Easy Way of Radial Velocity Calculations"
+title: "RVCalPy: An Easy Way to Measure Radial Velocities"
 abstract: >-
   RVCalPy is a single-file Python program that measures stellar radial
   velocities from archival spectra with three methods: a weighted line-mask
