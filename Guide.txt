@@ -906,13 +906,21 @@ python rv_analysis.py          # same as: python rv_analysis.py gui
 The windows have a light, flat look: light-grey window, white fields and
 selected tabs, thin grey borders.
 
-**Display scale.** The GUI follows the desktop's display scale and text
-size. It reads `Xft.dpi` (the value GNOME gives X11 programs, also in a
-Wayland session) and sizes its text, check boxes, graphs and windows by
-it, at start and again within 2 s when the scale changes. Windows that are
-already open keep their size; a new window opens at the new scale. When
-the desktop gives no `Xft.dpi`, the standard sizes are used;
-`RVCALPY_UI_SCALE=1.5 python rv_analysis.py` sets a scale by hand.
+**Display scale and screen size.** The GUI adapts to the computer it runs
+on. Three factors set the size of its text, buttons, graphs and windows:
+
+| Factor | What it does |
+|---|---|
+| Display scale | The scale set in the desktop: `Xft.dpi` on Linux (GNOME, KDE; also in a Wayland session), the system scale on Windows. On macOS, Tk handles Retina screens itself. |
+| Fit | If the largest window would not fit the screen at that scale (a small laptop at 125 or 150 %), everything is made smaller until it fits, but not below 75 % of the normal size. With several monitors, the one that holds the window counts. |
+| Zoom | Your own choice: **Ctrl +** larger, **Ctrl −** smaller, **Ctrl 0** back to normal (60 to 200 %). It is kept for the next start in `~/.rvcalpy_gui.json`. |
+
+A change of the display scale, or a move to another monitor, is followed
+within 2 s. If the main window still does not fit (a very small screen, a
+large zoom), or if you make it smaller, scroll bars appear; the mouse wheel
+scrolls, too. A window that would open partly outside the screen is moved
+inside. A result or plot window that is already open keeps its size.
+`RVCALPY_UI_SCALE=1.5 python rv_analysis.py` sets the display scale by hand.
 
 **File and folder choosers** (every **Browse...**, Save, Add a folder...)
 keep their size while you move between folders. A chooser opens at
@@ -925,9 +933,11 @@ small buttons is at the very bottom:
 
 - **Spectrum** — **Files** (Spectrum and Template, each with
   **Browse...**, and Template 2 for TODCOR; under a line **Normalize
-  raw...**, **Header** and **Spectrum**), **Instrument** (Spectrograph,
-  Resolution (R), vsini [km/s] — a box and, beside it, the choice **All**,
-  **C1**, **C2** or **C3** that the box belongs to (see [A vsini held for C1,
+  raw...**, **Header** and **Spectrum**; the fields show only the name of
+  the file, and the program keeps its folder; a whole path can be typed or
+  pasted, too), **Instrument** (Spectrograph,
+  Resolution (R), vsini [km/s] — a box and, beside it, the choice **-**
+  (none, no vsini is used), **All**, **C1**, **C2** or **C3** that the box belongs to (see [A vsini held for C1,
   C2 or C3](#a-vsini-held-for-c1-c2-or-c3)) — with the smallest resolvable
   v sin i ≈ c/R under it, then
   the wavelength **Range [nm]**, empty for the full range) and **Method**
@@ -957,7 +967,7 @@ Template 2.
 Check boxes are round, like the radio buttons of the method choice, with
 a dot when ticked.
 
-Resolve the target via SIMBAD (or enter RA/Dec), pick
+Resolve the target via SIMBAD / VizieR (or enter RA/Dec), pick
 the normalized observed spectrum and the template, and choose the method via
 the **Method...** button — like **Normalize raw...**, it opens a small
 sub-window offering **CCF (Cross Correlation)**, **TODCOR (CCF-SB2)** or
@@ -1219,7 +1229,7 @@ Other GUI features:
 
   **Live line check.** Above the graph, four rows of controls let you lay
   the spectrum over the template at a line of your choice and mark where
-  each star's lines fall — the two velocities checked by eye, without
+  each star's lines fall — the velocities checked by eye, without
   saving anything. The graph is
   redrawn after every change (a list choice, a tick, or Enter in a box);
   **Draw** does it by hand.
@@ -1233,29 +1243,29 @@ Other GUI features:
     clearly: Ca II H & K and the Mg I b triplet in cool stars, the Balmer
     lines in hotter ones. The file's own coverage is printed beside the
     boxes.
-  - **RV1** / **RV2** — the two stars' measured (uncorrected) velocities,
-    filled from the last Run when it was a run of this same file (the
+  - **RV1** / **RV2** / **RV3** — the measured (uncorrected) velocities of
+    up to three stars, filled from the last Run when it was a run of this same file (the
     line under the controls lists them), or for a `shifted` file its own
     star's RV from the file header (`RVMEAS`); type any velocity in
     instead — from another run, a paper or an orbit's prediction — and
     press Enter. The spectrum is never moved: it is drawn as it is in the
     file. At every line centre of the range a dotted line marks where
     each star's line falls in it: **RV1** in royal blue, **RV2** in
-    maroon (the component colours of every RVCalPy graph, as on the
+    maroon, **RV3** in green (the component colours of every RVCalPy graph, as on the
     TODCOR figure), with their velocities in the legend. A star with no
-    RV gets no line; with neither, the line centres are marked in grey.
+    RV gets no line; with no RV at all, the line centres are marked in grey.
     In a *Custom* range the centres are the known lines inside it, or
     else the template's deepest line.
-  - **Template at** — *RV1*, *RV2* or *Rest*: where the template is
+  - **Template at** — *RV1*, *RV2*, *RV3* or *Rest*: where the template is
     drawn. A raw or normalized spectrum still carries the stars'
     velocities, so its lines are at λ₀ · (1 + RV/c), and the template has
-    to be moved there to lie on them; switching between RV1 and RV2 shows
+    to be moved there to lie on them; switching between the stars shows
     which absorption belongs to which star. A `result_*_shifted_C<k>.fits`
     file is already in star k's rest frame — RVCalPy recognises it from
     its header (`SPECSYS = SOURCE`, `COMPON`, `RVMEAS`; a file without
     `RVMEAS` holds the RV in `RVSHIFT`) and says so
-    beside the buttons — so there star k's lines are at rest and the
-    other star's at its velocity relative to star k, about RV2 − RV1; the
+    beside the buttons — so there star k's lines are at rest and another
+    star's at its velocity relative to star k, about RV2 − RV1; the
     dotted lines and the template follow that. The window opens on *RV1*
     for a raw or normalized file and on *Rest* for a shifted one.
   - **Template** — draws the main window's **Template** (Template 1)
@@ -1368,7 +1378,10 @@ Other GUI features:
   (RV3)** (the binary's γ follows the third star — the table needs an RV3
   column; see [The third star](#the-third-star)), **Separate gamma for
   component 2** (component 2 gets its own systemic velocity, reported as
-  γ₂ − γ₁, as `--two-gammas`) and **SB1 orbit (RV1 only, first look)**
+  γ₂ − γ₁, as `--two-gammas`), **Rossiter-McLaughlin effect, star 1** and
+  **star 2** (the eclipse term of each star; a tick opens the fields for the
+  inclination, R/a, limb darkening and vsini; see [The Rossiter–McLaughlin
+  effect](#the-rossitermclaughlin-effect)) and **SB1 orbit (RV1 only, first look)**
   (the single-lined orbit of the RV1 column; see [A single-lined orbit: a
   first look](#a-single-lined-orbit-a-first-look)). A table with no RV2
   column, or a batch with one component, gets the single-lined orbit
@@ -1417,20 +1430,53 @@ Other GUI features:
   in `BD-12 345` or a 2MASS `J…-…` name is never dropped (that would name a
   different star), and a variable-star designation gets its capitals back
   (`ll aqr` → `LL Aqr`).
-- **The lookup is quick.** It goes through the **Sesame** name resolver
-  (SIMBAD's own data), which answers in well under a second, with every
-  spelling in one request — the likeliest one (`KX Aqr`) alone first, the
-  rest only if that misses. SIMBAD's script service, which can take 15 s
-  to a minute, is asked only when Sesame cannot be reached. Each request
-  goes at the same time to the CDS hosts in Strasbourg and to the CfA
-  mirrors at Harvard (`vizier.cfa.harvard.edu`, `simbad.cfa.harvard.edu`),
-  and the first answer is used; a server that does not answer is left out
-  for 10 min. A name found once is kept for the rest of the session. In
-  the GUI the search runs in the background — *searching SIMBAD ...* shows
-  under the fields and the window stays usable. When no server answers,
-  the message says *SIMBAD not reachable* after about 8 s, and further
-  lookups in the next 2 min fail at once: give RA/Dec by hand, or check
-  the network.
+- **Where the star is looked up.** The **SIMBAD** button, `--object` and
+  `header --resolve` use the same search. It stops at the first place that
+  has the star:
+  1. **SIMBAD**, through the Sesame name resolver (well under a second when
+     it works), then through SIMBAD's slower script service. All servers are
+     asked at the same time and the first answer is used: CDS Strasbourg,
+     the mirror at CfA Harvard and the mirror at IDIA, South Africa.
+  2. **VizieR catalogues** (CDS, CfA and IDIA), when SIMBAD gives no answer
+     in 3 s or does not know the name. The catalogue follows the name:
+
+     | Name | Catalogue | Also gives |
+     |---|---|---|
+     | variable star (`KX Aqr`, `V563 Lyr`, `NSV 1234`, survey names) | AAVSO VSX | spectral type, magnitude at maximum |
+     | `HIP`, `HD`, `BD`, `CD` | Hipparcos; for `HD` also Tycho-2 | spectral type, V |
+     | `HR` | Bright Star Catalogue | spectral type, V |
+     | `TYC` | Tycho-2 | V, from BT and VT |
+     | `TIC` | TESS Input Catalogue | V |
+     | `Gaia DR2`, `Gaia DR3` | Gaia | G |
+     | `2MASS J...` | 2MASS | K |
+
+  3. **NED** (stars only, and only when SIMBAD does not answer) and the
+     general VizieR name resolver: coordinates only.
+
+  The result always says where it comes from: *from VizieR (VSX)* under the
+  fields, `VizieR (VSX): 'KX Aqr' -> RA = ...` in the printed output.
+  Nothing is added for a SIMBAD result in the window.
+- **How good the position is.** The catalogues above give positions good to
+  about an arcsecond, which changes the barycentric correction by less than
+  1 m/s. For a BD or CD star that is not in Hipparcos, and for an HD star
+  that is in neither catalogue, the position can be about 1 arcmin off; the
+  program then says so (*position good to ~1 arcmin*). The error of the
+  barycentric correction is then up to about 10 m/s. For better precision
+  search the star by its TYC or Gaia number.
+- **When servers are off.** A server that does not answer is left out for
+  10 min, and a name found once is kept for the rest of the session. In the
+  GUI the search runs in the background and the window stays usable. With
+  SIMBAD off, a star is found in about 4 s the first time and in 1-2 s
+  after that. A name that no other service has takes about 10 s; the message
+  then says that SIMBAD does not answer: try the star's HD, HIP, TYC or Gaia
+  number. When no server answers at all, further searches in the next 2 min
+  fail at once: give RA/Dec by hand, or check the network. Some proper
+  names (*Procyon*) are known to SIMBAD only.
+- **When the star is not found**, the window clears **RA** and **Dec**, so
+  that the coordinates of the star searched before do not stay under the new
+  name. Values that you typed yourself stay, and the message says so. With
+  empty boxes, a run takes the coordinates from the spectrum's header, when
+  it has them; **Header** puts them back into the boxes.
 - **Observatory** — the dropdown opens on **(from Header)**, which reads the position out of the selected spectrum and
   falls back to the default site only when the file gives none; the rest of
   the list is the built-in sites (ESO VLT/La Silla/NTT/ALMA/
@@ -1875,7 +1921,7 @@ python rv_analysis.py batch --spectra 'polarbase/*/[0-9]*i.fts' \
 | `--spectrograph NAME` | Built-in instrument; sets the resolving power R |
 | `--resolution R` | R entered by hand (overrides `--spectrograph`) |
 | `--vsini`, `--epsilon` | Rotationally broaden the template before the measurement; linear limb darkening (default 0.6) |
-| `--object/--ra/--dec/--obstime` | Target and time for the barycentric correction (coordinates: `--ra/--dec`, else SIMBAD for `--object` (in any spelling: `KX-Aqr` or `kx-aqr` finds KX Aqr), else the file header; a SIMBAD lookup prints them with the spectral type and one magnitude — V, or for a star without V the first of G, R, B, K SIMBAD has) |
+| `--object/--ra/--dec/--obstime` | Target and time for the barycentric correction (coordinates: `--ra/--dec`, else SIMBAD for `--object` (in any spelling: `KX-Aqr` or `kx-aqr` finds KX Aqr), else the file header; the search goes on to VizieR and NED when SIMBAD does not answer or does not know the name, and prints where the star was found with the spectral type and one magnitude — V, or for a star without V the first of G, R, B, K it has) |
 | `--site NAME` | Observatory (built-in name, `lonE,lat,alt`, or an astropy site). **Default: read from the file's own header**, and only then `paranal` |
 | `--no-bary` | Compute v_bary but do **not** add it to the RVs (report only) |
 | `--force-bary` | Only silences the warning printed when the header check says "already corrected"; the correction is applied with or without it |
@@ -2752,6 +2798,7 @@ when α is wildly implausible.
 | `--obstime` | One time override for all files (default: each file's own `DATE-OBS`) |
 | `--orbit {circular,eccentric}` | Also fit the orbit of the series — swap check, least squares, emcee posterior, exactly as `orbit` does — and write `result_orbit.txt`, `result_orbit.png`, `result_orbit_corner.png`, `result_orbit_wilson.png`, `result_orbit_posterior.txt` and `result_orbit_rv.txt` next to the curve file. Needs two components; uses `--period` when given, otherwise searches the period |
 | `--model-error`, `--exclude-conjunctions`, `--third-star` | With `--orbit`: as for [`orbit`](#orbit--sb2-orbital-elements-the-last-step-of-the-chain) (`--third-star` needs `--components 3`) |
+| `--rm1`, `--rm2`, `--rm-inc`, `--rm-r1/2`, `--rm-u1/2`, `--rm-vsini1/2` | With `--orbit`: [the Rossiter–McLaughlin effect](#the-rossitermclaughlin-effect) of each star |
 | `--conf N` | Write every error of `result_RV_curve.txt` (and with `--orbit` of the orbit files) at N sigma — 1, 2 or 3 — as the error below and above the value. See [Errors at 2 or 3 sigma](#errors-at-2-or-3-sigma) |
 
 It runs the [barycentric header check](#7-barycentric-frame-what-the-headers-say-and-who-decides)
@@ -3253,6 +3300,7 @@ component by number or by name, apply here too.
 | `--two-gammas` | Component 2 gets its own systemic velocity, reported as γ₂ − γ₁ (GUI: **Separate gamma for component 2**) |
 | `--sb1` | The single-lined orbit of the RV1 column only, a first look; automatic for a table with no RV2 column. See [A single-lined orbit: a first look](#a-single-lined-orbit-a-first-look) |
 | `--third-star` | Hierarchical triple — the binary's γ follows the third star's velocity, γ + β₃ (RV3 − ⟨RV3⟩), β₃ free. Needs an RV3 column. See [The third star](#the-third-star) |
+| `--rm1`, `--rm2` | The Rossiter–McLaughlin effect of star 1 / star 2 in its eclipse. Needs `--rm-inc`, `--rm-r1` and `--rm-r2`; optional `--rm-u1/2`, `--rm-vsini1/2`. See [The Rossiter–McLaughlin effect](#the-rossitermclaughlin-effect) |
 | `--conf N` | Write every error of the orbit files at N sigma — 1, 2 or 3: the parameter table, the posterior table and the RV table. The fit is not changed. See [Errors at 2 or 3 sigma](#errors-at-2-or-3-sigma) |
 | `--rv3-col`, `--err3-col` | With `--third-star`: the RV3 column and its error column, by number or name (default: the RV3 column of the RV1 layout, e.g. `RV3[km/s]` beside `RV1[km/s]`) |
 | `--mcmc-steps` | Steps per walker, 64 walkers (default 5000) |
@@ -3334,6 +3382,7 @@ the GUI's Report tab shows the same):
 | `epochs` | Epochs with a time and both velocities, i.e. what was fitted |
 | `excluded epochs` | With `--exclude-conjunctions`: how many epochs were left out near a conjunction (half-width in phase) |
 | `third star` | With `--third-star`: ⟨RV3⟩, the mean RV3 that γ refers to; \|β₃\| × err3, the part of the RV3 error that enters each velocity (not propagated); epochs left out for a missing RV3 |
+| `RM effect`, `RM star 1`, `RM star 2` | With `--rm1`/`--rm2`: the fixed geometry; for each star vsini, limb darkening u, the number of fitted epochs in its eclipse and the largest shift |
 | `model error` | The model-error rule (default: one per spectrum); the total error of an epoch is √(err² + s²) |
 | `error models` | ΔBIC of the four rules against the best one (0) — see [Which rule fits the data](#the-model-error-and-the-total-rv-error) |
 | `RV error scale` | Only with `--model-error scale`: √(reduced χ²) of the best fit, by which every RV error is multiplied |
@@ -3361,6 +3410,8 @@ A `WARNING:` line follows the table only when something needs attention:
 | `pull rms 1.83 of star 2 for near conjunction (16 epochs) is not 0.95 (p ...)` | The total errors do not describe that part of the data (p < 0.001). Near a conjunction: blends or eclipses — use `--exclude-conjunctions`. Small against large errors: the model error is not additive here — compare `--model-error scale` |
 | `pulls of star 2 not Gaussian (KS p ...)` | Outlying epochs: look at them (a swap, a blend, a bad spectrum), or use `--robust` |
 | `the RV3 error term \|beta3\| x err3 = ... is not small ...` | With `--third-star`: the RV3 errors are more than 0.2 × the RV errors, and they are not propagated. Measure RV3 better, or treat the errors with care |
+| `no epoch of the fit is in an eclipse ...` | With `--rm1`/`--rm2`: the term is 0 for every fitted epoch. Check i, R/a and the time of the eclipse, or switch it off |
+| `N epoch(s) in the total eclipse of star k ...` | The star is hidden there. Take these epochs out of the table or use `--exclude-conjunctions` |
 | `beta3 > 0 (2 sigma) ...` | γ rises with RV3. A third body pulls the binary the other way (β₃ = −M₃/(M₁+M₂) < 0); a positive β₃ points to a zero point that moves all three stars together, or to wrong RV3 labels |
 
 With `--no-mcmc` the section is headed `-- Orbit: least squares --`, the
@@ -3553,7 +3604,8 @@ epochs stay out; an epoch at the limit that goes in and out (each choice
 moves the orbit a little) is left out. The epochs left out stay in the RV
 table (`used` 0) and in the figure (open symbols; beyond the residual axis
 as open triangles at its edge), and the report gives their number. Take PHASE a little larger than the
-half-duration of the eclipses (KX Aqr: 1/12 = 0.083).
+half-duration of the eclipses (KX Aqr: 1/12 = 0.083). To model these epochs
+instead, see [The Rossiter–McLaughlin effect](#the-rossitermclaughlin-effect).
 
 **The RV table** `result_orbit_rv.txt`: every epoch with spectrum,
 BJD_TDB, phase, `used`, `swapped` (exchanged by the swap check; the
@@ -3681,6 +3733,110 @@ Conditions:
 
   β₃ and K are unbiased and their errors calibrated, also when there is
   no third-star motion (β₃ = 0).
+
+#### The Rossiter–McLaughlin effect
+
+When a star is in eclipse, the other star hides a part of its rotating
+disc. The visible part then has a mean velocity of its own, and the measured
+RV leaves the orbital curve: first to the red, then to the blue (Rossiter
+1924; McLaughlin 1924). Without this term, epochs in an eclipse pull K, γ
+and T₀ and increase the model error. There are two remedies:
+`--exclude-conjunctions` leaves these epochs out; this option models them.
+
+There is one switch for each star, as in PyWD2015 (its proximity and eclipse
+corrections for star 1 and star 2): `--rm1` and `--rm2`, in the GUI
+**Rossiter-McLaughlin effect, star 1** and **star 2**. The model is
+
+```
+RV_k(t) = orbital velocity + mean rotation velocity of the visible disc of star k
+```
+
+with the mean weighted by the flux. Star 1 is the star of the RV1 column; it
+is eclipsed at ν + ω = 90° (phase 0 of a circular orbit). Star 2 is eclipsed
+at 270°.
+
+The RVs do not give the geometry. Take it from the light-curve solution:
+
+| Option | GUI field | Meaning |
+|---|---|---|
+| `--rm-inc` | **Inclination** | Orbital inclination i [deg]. Necessary |
+| `--rm-r1`, `--rm-r2` | **Radius R/a** | Radius of each star in units of the semi-major axis a (not of the Sun). Both are necessary, also for one switch |
+| `--rm-u1`, `--rm-u2` | **Limb darkening** | Linear limb-darkening coefficient, 0 to 1. Default 0.6 |
+| `--rm-vsini1`, `--rm-vsini2` | **vsini** | v sin i [km/s]. Default: synchronous rotation, (R/a)(K₁ + K₂)√(1 − e²), from the K of the fit |
+
+```bash
+python rv_analysis.py orbit --rv-file result_RV_curve.txt --period 3.0123 \
+       --rm1 --rm2 --rm-inc 86 --rm-r1 0.20 --rm-r2 0.15
+```
+
+These values stay fixed: the fit does not change them, and their errors are
+**not** in the errors of the orbit. Change them by their errors and repeat
+the fit to see the effect. The term is in the least-squares fit, the
+model-error fit, the posterior, the swap check, the model curve of the
+figure and O − C. The Wilson plot shows the velocities with the term taken
+out. The RV table gets the columns `RM1[km/s]` and `RM2[km/s]`. If
+`--exclude-conjunctions` is also on, the epochs that it leaves out do not
+enter the fit. In a single-lined orbit only star 1 is used, and
+`--rm-vsini1` is necessary (K₂ is not known).
+
+Limits:
+
+- **Only the eclipse is modelled.** The stars are spheres, and the
+  rotation axis is perpendicular to the orbit. Tides and reflection
+  (the proximity effects, which the Wilson–Devinney program includes) and
+  tilted axes are not included. For a close, deformed binary use PyWD2015.
+- **The RV of a fitted profile is not exactly the mean velocity.** `ccf` and
+  `bf` fit a peak; the model is a flux-weighted mean. The two agree for slow
+  rotation and small eclipses. In a deep eclipse of a fast rotator they do
+  not (a Gaussian fitted to simulated profiles, two equal stars with R/a = 0.2,
+  i = 85°, line width σ = 3 km/s):
+
+| v sin i | Visible flux | Mean velocity (model) | Fitted Gaussian |
+|---|---|---|---|
+| 5 km/s | 0.70 | +1.09 | +1.11 |
+| 5 km/s | 0.37 | +1.74 | +1.89 |
+| 15 km/s | 0.70 | +3.28 | +3.43 |
+| 15 km/s | 0.37 | +5.24 | +6.78 |
+| 40 km/s | 0.70 | +8.74 | +9.15 |
+| 40 km/s | 0.37 | +13.97 | +19.98 |
+
+  Hirano et al. (2010) give the theory for cross-correlation. Leave out
+  the deepest epochs of a fast rotator, and look at the residuals in the
+  eclipse.
+- **Near a conjunction the two profiles overlap.** The term does not
+  correct a velocity that is wrong because of blending.
+- **In a total eclipse the star is not visible.** Its RV has no meaning
+  there; the report gives a warning, and the term is 0.
+
+**Tests.**
+
+- Against the Wilson–Devinney program (`ICOR` on; 8 stars, R/a 0.05–0.24,
+  i 82–89°, shifts to 6.7 km/s): rms difference 0.003–0.074 km/s, largest
+  0.13 km/s. The difference grows with R/a, as tides do.
+- Synthetic SB2s (K₁/K₂ = 100/115 km/s, 40 epochs of which at least 12 are
+  near the primary eclipse, errors 0.3 km/s; 25 circular orbits and 8 with
+  e = 0.2, `--no-mcmc`), circular case:
+
+| Fit | ΔK₁ | ΔK₂ | Δγ | ΔT₀ | s₁/s₂ |
+|---|---|---|---|---|---|
+| with the term | +0.01 | −0.02 | −0.01 km/s | +0.1 min | 0.06/0.05 km/s |
+| without it | +0.62 | +0.18 | +0.64 km/s | +12.4 min | 4.0/2.9 km/s |
+
+  With the term the scatter of K₁/K₂ is 0.090/0.091 km/s, and the mean
+  reported error 0.086/0.085 km/s. The eccentric case gives the same result.
+- A real star, KX Aqr (an SB2 with a third star, v sin i about 36 and
+  55 km/s, `bf` with Gaussian profiles; geometry from a simple fit of the TESS
+  eclipses). Nine velocities in a partial eclipse: rms O − C 9.9 km/s without
+  the term, 4.0 km/s with it. An orbit with these epochs:
+
+| Fit | Epochs | K₁ | K₂ | s₁/s₂ |
+|---|---|---|---|---|
+| `--exclude-conjunctions 0.0833` | 48 | 110.90 ± 0.12 | 106.28 ± 0.15 km/s | 0.5/0.7 km/s |
+| 0.0125, with the term | 65 | 111.07 ± 0.30 | 106.63 ± 0.35 km/s | 1.7/2.0 km/s |
+| 0.0125, without it | 65 | 111.15 ± 0.49 | 106.86 ± 0.50 km/s | 2.9/2.9 km/s |
+
+  The term helps, but the profiles also overlap there. For a fast rotator such
+  as this one, `--exclude-conjunctions` gives the better orbit.
 
 #### Reading the corner plot
 
@@ -4560,8 +4716,9 @@ fit of that component, while its RV and amplitude are still fitted. This
 helps most where the profiles blend (near a conjunction) or where a faint
 component is not well defined by the data.
 
-- **GUI:** the vsini box has a choice beside it: **All**, **C1**, **C2**,
-  **C3**. Choose C1, type its vsini, choose C2, type its vsini, and so on;
+- **GUI:** the vsini box has a choice beside it: **-**, **All**, **C1**,
+  **C2**, **C3**. **-** (at the start) means none: choosing it clears every
+  vsini value, and a number typed at **-** goes to **All**. Choose C1, type its vsini, choose C2, type its vsini, and so on;
   the box always shows the value of the choice beside it, and a grey line
   under it lists the held values (*held (BF): C1 9, C3 2.5*). An empty box
   means that component's vsini is fitted. **All** is the template
@@ -5095,7 +5252,7 @@ line then reads `run stopped with an error` or `run failed` instead of
 | A run misbehaved and the terminal is gone | Read `rv_analysis.log` — it holds the whole output of every run, including the command line that produced it ([The run log](#the-run-log)) |
 | No template file at hand | Give `--teff/--logg/--feh` to download a PHOENIX model (needs `expecto`) |
 | VarAstro finds nothing | The lookup already retries the standard spelling (`kx-aqr` → `KX Aqr`), the zero-padded GCVS spelling and the SIMBAD cross-identifiers; if it still fails, pass `--t0/--period` yourself |
-| SIMBAD does not find the star | Hyphens, underscores, lower case, a missing space and an ESO programme number (`2234_LL-Aqr`) are already handled; a name that still fails is not a SIMBAD identifier — try a catalogue name (HD, TYC, Gaia) or give `--ra/--dec` |
+| The name search does not find the star | SIMBAD, VizieR and NED are asked in turn. Hyphens, underscores, lower case, a missing space and an ESO programme number (`2234_LL-Aqr`) are already handled; a name that still fails is in none of them, or SIMBAD is off and only SIMBAD knows it — try a catalogue name (HD, HIP, TYC, Gaia) or give `--ra/--dec` |
 | The GUI shows the previous spectrum's target | The fields the program filled in are cleared when the spectrum path changes, and `Header` refills them from the file now loaded. Fields you typed yourself are kept and reported rather than overwritten — clear them by hand if they belonged to the previous target |
 | A file with no header gives OBJECT/DATE-OBS = None | If its name follows a convention RVCalPy knows (DAO, Demetra — see [metadata in the file name](#metadata-in-the-file-name)) the values are read from the name; `header --resolve` shows what was found. Otherwise pass `--object/--obstime/--site` yourself |
 | A Demetra spectrum picks the wrong observatory | That convention does not encode the site and the run falls back to the default, saying so. Pass `--site` (`kreiken` for the AUKR T80/Whoppshel spectra); the raw `.fit` frames carry it in `GEO_LONG`/`GEO_LAT`/`GEO_ELEV` and are read automatically |
