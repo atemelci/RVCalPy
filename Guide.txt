@@ -1378,14 +1378,19 @@ Other GUI features:
   (RV3)** (the binary's γ follows the third star — the table needs an RV3
   column; see [The third star](#the-third-star)), **Separate gamma for
   component 2** (component 2 gets its own systemic velocity, reported as
-  γ₂ − γ₁, as `--two-gammas`), **Rossiter-McLaughlin effect, star 1** and
-  **star 2** (the eclipse term of each star; a tick opens the fields for the
-  inclination, R/a, limb darkening and vsini; see [The Rossiter–McLaughlin
-  effect](#the-rossitermclaughlin-effect)) and **SB1 orbit (RV1 only, first look)**
+  γ₂ − γ₁, as `--two-gammas`) and **SB1 orbit (RV1 only, first look)**
   (the single-lined orbit of the RV1 column; see [A single-lined orbit: a
   first look](#a-single-lined-orbit-a-first-look)). A table with no RV2
   column, or a batch with one component, gets the single-lined orbit
-  without the tick. The orbit runs in its **basic mode**: there is no
+  without the tick. At the right of these settings is the panel
+  **Rossiter-McLaughlin effect** (the eclipse term): tick **Star 1**,
+  **Star 2** or both. The **Options** button opens and closes the values of
+  the effect (inclination, R/a, limb darkening, vsini). You do not have to
+  fill them in: an empty field gets an automatic value. A value that you
+  typed is used also when the options are closed. **Star 2** is off with
+  **SB1 orbit**. See [The Rossiter–McLaughlin
+  effect](#the-rossitermclaughlin-effect).
+  The orbit runs in its **basic mode**: there is no
   **Swap mis-identified pairs** and no **Add v_bary** here — the velocities
   go into the fit as the table gives them, in their order and frame, and
   no pair is exchanged. For a swap repair or v_bary added, use the main
@@ -3300,7 +3305,7 @@ component by number or by name, apply here too.
 | `--two-gammas` | Component 2 gets its own systemic velocity, reported as γ₂ − γ₁ (GUI: **Separate gamma for component 2**) |
 | `--sb1` | The single-lined orbit of the RV1 column only, a first look; automatic for a table with no RV2 column. See [A single-lined orbit: a first look](#a-single-lined-orbit-a-first-look) |
 | `--third-star` | Hierarchical triple — the binary's γ follows the third star's velocity, γ + β₃ (RV3 − ⟨RV3⟩), β₃ free. Needs an RV3 column. See [The third star](#the-third-star) |
-| `--rm1`, `--rm2` | The Rossiter–McLaughlin effect of star 1 / star 2 in its eclipse. Needs `--rm-inc`, `--rm-r1` and `--rm-r2`; optional `--rm-u1/2`, `--rm-vsini1/2`. See [The Rossiter–McLaughlin effect](#the-rossitermclaughlin-effect) |
+| `--rm1`, `--rm2` | The Rossiter–McLaughlin effect of star 1 / star 2 in its eclipse. Optional: `--rm-inc`, `--rm-r1/2`, `--rm-u1/2`, `--rm-vsini1/2`; what is not given gets an automatic value. See [The Rossiter–McLaughlin effect](#the-rossitermclaughlin-effect) |
 | `--conf N` | Write every error of the orbit files at N sigma — 1, 2 or 3: the parameter table, the posterior table and the RV table. The fit is not changed. See [Errors at 2 or 3 sigma](#errors-at-2-or-3-sigma) |
 | `--rv3-col`, `--err3-col` | With `--third-star`: the RV3 column and its error column, by number or name (default: the RV3 column of the RV1 layout, e.g. `RV3[km/s]` beside `RV1[km/s]`) |
 | `--mcmc-steps` | Steps per walker, 64 walkers (default 5000) |
@@ -3745,7 +3750,7 @@ and T₀ and increase the model error. There are two remedies:
 
 There is one switch for each star, as in PyWD2015 (its proximity and eclipse
 corrections for star 1 and star 2): `--rm1` and `--rm2`, in the GUI
-**Rossiter-McLaughlin effect, star 1** and **star 2**. The model is
+**Star 1** and **Star 2** in the panel **Rossiter-McLaughlin effect**. The model is
 
 ```
 RV_k(t) = orbital velocity + mean rotation velocity of the visible disc of star k
@@ -3755,14 +3760,69 @@ with the mean weighted by the flux. Star 1 is the star of the RV1 column; it
 is eclipsed at ν + ω = 90° (phase 0 of a circular orbit). Star 2 is eclipsed
 at 270°.
 
-The RVs do not give the geometry. Take it from the light-curve solution:
+The RVs do not give the geometry of the eclipse. The **Options** button opens
+the values that describe it. Each one may stay empty:
 
-| Option | GUI field | Meaning |
+| Option | GUI field | Meaning | When empty |
+|---|---|---|---|
+| `--rm-inc` | **Inclination** | Orbital inclination i [deg] | 90° |
+| `--rm-r1`, `--rm-r2` | **Radius R/a** | Radius of star 1 and star 2 in units of the semi-major axis a | estimate from the masses |
+| `--rm-u1`, `--rm-u2` | **Limb darkening** | Linear coefficient u, 0 to 1 | 0.6 |
+| `--rm-vsini1`, `--rm-vsini2` | **vsini** | Projected rotation velocity [km/s] | synchronous rotation |
+
+**Inclination.** The angle between the orbit and the plane of the sky; 90° is
+an orbit seen edge-on. It sets how close to the centre of the eclipsed star
+the other star passes, and so how long the eclipse is.
+At 90° the pass is central. At a lower i the eclipse is shorter and only the
+upper or lower part of the disc is hidden; below a limit, cos i > R₁/a + R₂/a
+(circular orbit), there is no eclipse and the term is 0. Take i from the
+light-curve solution.
+
+**Radius R/a.** The radius divided by the semi-major axis of the relative
+orbit, a = a₁ + a₂. It is not the radius in solar units: for R = 1.5 R☉ and
+a = 10 R☉, write 0.15. Light-curve programs call it r₁, r₂ or the fractional
+radius. Both radii are used, also when only one star is ticked, because one
+star is the eclipsed disc and the other one hides it: their ratio sets how
+much is hidden, and their sum how long the eclipse is. This is the most
+important value. When a field is empty, the radius comes from the orbit:
+the mass is M sin³i / sin³i, the radius follows from the main-sequence
+relation of Demircan & Kahraman (1991), R = 1.06 M^0.945 below 1.66 M☉ and
+R = 1.33 M^0.555 above (solar units), and a is a sin i / sin i. A star that
+has left the main sequence is larger than this, sometimes much larger.
+
+**Limb darkening.** The disc of a star is fainter at its edge than at its
+centre: I(μ) = 1 − u(1 − μ), with μ = 1 at the centre and 0 at the edge.
+u = 0 is a uniform disc. The edge rotates fastest, so a larger u gives it less
+weight and usually makes the effect smaller. The value depends on the
+temperature and the wavelength: larger for cool stars and blue light, smaller
+for hot stars and red light. Take it from a limb-darkening table for the
+star's Teff and log g and the range of your spectrum. Its effect is small
+compared with that of R/a and vsini.
+
+**vsini.** The rotation velocity of the star's equator projected on the line
+of sight. The effect is directly proportional to it: twice the vsini, twice
+the shift. When the field is empty, the star rotates synchronously, once per
+orbit: v sin i = (R/a)(K₁ + K₂)√(1 − e²), with the K of the fit. This is a good
+assumption for most close binaries (periods of a few days). Give the
+measured value for a long period, an eccentric orbit or a star that is known
+to rotate faster or slower. It is separate from the **vsini** of the main
+window, which broadens the template.
+
+**Automatic values are a first look.** The report lists what was not given
+(`RM not given`) and gives a warning. Always compare the fit with and without
+the effect: a wrong geometry can make the orbit worse. KX Aqr shows this (69
+epochs, no epoch left out, no posterior; its stars are larger than
+main-sequence stars):
+
+| Fit | R₁/a, R₂/a | rms of the orbit |
 |---|---|---|
-| `--rm-inc` | **Inclination** | Orbital inclination i [deg]. Necessary |
-| `--rm-r1`, `--rm-r2` | **Radius R/a** | Radius of each star in units of the semi-major axis a (not of the Sun). Both are necessary, also for one switch |
-| `--rm-u1`, `--rm-u2` | **Limb darkening** | Linear limb-darkening coefficient, 0 to 1. Default 0.6 |
-| `--rm-vsini1`, `--rm-vsini2` | **vsini** | v sin i [km/s]. Default: synchronous rotation, (R/a)(K₁ + K₂)√(1 − e²), from the K of the fit |
+| without the effect | – | 2.82 km/s |
+| automatic values | 0.131, 0.135 | 4.10 km/s |
+| values from a light-curve fit (i = 88.2°) | 0.163, 0.239 | 3.59 km/s |
+
+Here neither fit with the effect is better, because the line profiles also
+overlap in the deep eclipse; see the KX Aqr test below, where leaving out the
+deepest epochs changes this.
 
 ```bash
 python rv_analysis.py orbit --rv-file result_RV_curve.txt --period 3.0123 \
@@ -3776,8 +3836,9 @@ model-error fit, the posterior, the swap check, the model curve of the
 figure and O − C. The Wilson plot shows the velocities with the term taken
 out. The RV table gets the columns `RM1[km/s]` and `RM2[km/s]`. If
 `--exclude-conjunctions` is also on, the epochs that it leaves out do not
-enter the fit. In a single-lined orbit only star 1 is used, and
-`--rm-vsini1` is necessary (K₂ is not known).
+enter the fit. In a single-lined orbit only star 1 is used, and both radii
+and `--rm-vsini1` are necessary there: without K₂ the program cannot
+estimate them.
 
 Limits:
 
