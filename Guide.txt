@@ -946,7 +946,7 @@ small buttons is at the very bottom:
   top and the group's buttons under a line at the bottom, the buttons of
   all three on one row: **Identifier** (Name, RA, Dec, and after a lookup the
   spectral type and one magnitude — V, or for a star SIMBAD has no V for,
-  the first of G, R, B, K it has; button **SIMBAD**), **Observation** (Obs
+  the first of G, R, B, K it has; button **Search**), **Observation** (Obs
   time — ISOT, BJD or DD/MM/YY — and Observatory; button **Custom
   observatory...**) and **Ephemeris** (T0 with its unit, Period in days;
   buttons **VarAstro** and **HJD -> BJD**), and under the three, on a row
@@ -956,7 +956,7 @@ small buttons is at the very bottom:
   from the spectrum's own header** — the two sections sit one above the
   other so that what the file says is seen landing in these fields, and
   the blanks the header could not fill are the ones left to type or to
-  fetch with SIMBAD;
+  fetch with **Search**;
 - the bottom row: **Batch...**, **Run**, **Save**, then after a short
   line **Wilson plot...** and **Orbit...**, which work on a finished table
   of velocities, not on a spectrum.
@@ -967,7 +967,7 @@ Template 2.
 Check boxes are round, like the radio buttons of the method choice, with
 a dot when ticked.
 
-Resolve the target via SIMBAD / VizieR (or enter RA/Dec), pick
+Find the target with **Search** (or enter RA/Dec), pick
 the normalized observed spectrum and the template, and choose the method via
 the **Method...** button — like **Normalize raw...**, it opens a small
 sub-window offering **CCF (Cross Correlation)**, **TODCOR (CCF-SB2)** or
@@ -1430,7 +1430,7 @@ Other GUI features:
   in `BD-12 345` or a 2MASS `J…-…` name is never dropped (that would name a
   different star), and a variable-star designation gets its capitals back
   (`ll aqr` → `LL Aqr`).
-- **Where the star is looked up.** The **SIMBAD** button, `--object` and
+- **Where the star is looked up.** The **Search** button, `--object` and
   `header --resolve` use the same search. It stops at the first place that
   has the star:
   1. **SIMBAD**, through the Sesame name resolver (well under a second when
